@@ -101,6 +101,7 @@ let authRequest = 0;
 let pendingLoginError = "";
 let sidebarHistoryEntry = false;
 let pendingPageNavigation = null;
+let backToTopIdleTimer = null;
 const desktopBreakpoint = window.matchMedia("(min-width: 768px)");
 
 function applyTheme(theme, { persist = false } = {}) {
@@ -119,10 +120,24 @@ function applyTheme(theme, { persist = false } = {}) {
 applyTheme(document.documentElement.dataset.theme);
 
 function updateBackToTopVisibility() {
-  const isVisible = window.scrollY > 320;
+  if (backToTopIdleTimer !== null) {
+    window.clearTimeout(backToTopIdleTimer);
+    backToTopIdleTimer = null;
+  }
+  const isVisible = window.scrollY > 300;
   backToTopButton.classList.toggle("is-visible", isVisible);
   backToTopButton.setAttribute("aria-hidden", String(!isVisible));
   backToTopButton.tabIndex = isVisible ? 0 : -1;
+  if (isVisible) {
+    backToTopIdleTimer = window.setTimeout(() => {
+      backToTopIdleTimer = null;
+      if (window.scrollY > 300) {
+        backToTopButton.classList.remove("is-visible");
+        backToTopButton.setAttribute("aria-hidden", "true");
+        backToTopButton.tabIndex = -1;
+      }
+    }, 2800);
+  }
 }
 
 function setSidebarOpen(isOpen, { fromHistory = false } = {}) {

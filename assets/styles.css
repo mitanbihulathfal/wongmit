@@ -151,13 +151,14 @@ button { cursor: pointer; }
 .app-main { isolation: isolate; min-height: 100svh; position: relative; }
 .app-main::before { background-image: var(--watermark-image, url("./logo-sekolah.png")); background-position: center; background-repeat: no-repeat; background-size: min(420px, 55vw); content: ""; inset: 0; opacity: .035; pointer-events: none; position: fixed; z-index: -1; }
 html[data-watermark-enabled="false"] .app-main::before { display: none; }
-.topbar { align-items: center; background: rgb(255 255 255 / 96%); border-bottom: 1px solid var(--line); display: flex; gap: 12px; justify-content: space-between; min-height: 72px; padding: 10px 16px; }
-.back-to-top { align-items: center; background: #173a60; border: 1px solid var(--gold); border-radius: 50%; bottom: 20px; box-shadow: 0 5px 16px rgb(15 41 66 / 24%); color: #fff; cursor: pointer; display: inline-flex; font: inherit; font-size: 22px; font-weight: 700; height: 42px; justify-content: center; line-height: 1; opacity: 0; padding: 0; pointer-events: none; position: fixed; right: 16px; transform: translateY(10px); transition: opacity .18s ease, transform .18s ease, background-color .18s ease; width: 42px; z-index: 900; }
-.back-to-top.is-visible { opacity: .85; pointer-events: auto; transform: translateY(0); }
+.topbar { align-items: center; background: rgb(255 255 255 / 96%); border-bottom: 1px solid var(--line); display: flex; gap: 12px; justify-content: space-between; min-height: 72px; padding: 10px 16px; position: sticky; top: 0; z-index: 950; }
+.back-to-top { align-items: center; background: rgb(23 58 96 / 88%); border: 1px solid var(--gold); border-radius: 50%; box-shadow: 0 3px 10px rgb(15 41 66 / 20%); color: #fff; cursor: pointer; display: inline-flex; flex: 0 0 32px; font: inherit; font-size: 18px; font-weight: 700; height: 32px; justify-content: center; line-height: 1; opacity: 0; padding: 0; pointer-events: none; position: relative; right: auto; bottom: auto; transform: scale(.88); transition: opacity .18s ease, transform .18s ease, background-color .18s ease; width: 32px; }
+.back-to-top.is-visible { animation: back-to-top-pulse 2.6s ease-in-out infinite; opacity: .85; pointer-events: auto; transform: scale(1); }
 .back-to-top.is-visible:hover, .back-to-top.is-visible:focus-visible { opacity: 1; }
 .back-to-top:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 html[data-theme="dark"] .back-to-top { background: rgba(21, 29, 46, 0.88); border-color: #d4a843; color: #e5b84b; }
 html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .back-to-top.is-visible:focus-visible { background: #24314a; }
+@keyframes back-to-top-pulse { 0%, 100% { box-shadow: 0 3px 10px rgb(15 41 66 / 20%); } 50% { box-shadow: 0 4px 14px rgb(198 160 75 / 34%); } }
 .sidebar-toggle { align-items: center; background: var(--navy); border: 1px solid var(--gold); border-radius: 6px; color: #fff; display: inline-flex; flex: 0 0 auto; font-size: 26px; height: 40px; justify-content: center; line-height: 1; position: relative; width: 40px; z-index: 45; }
 .topbar-title { flex: 1 1 auto; min-width: 0; }
 .topbar-kicker { align-items: center; color: #738096; display: flex; font-size: 11px; font-weight: 600; gap: 8px; letter-spacing: 0; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -1067,10 +1068,6 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   .digital-book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@media (max-width: 640px) {
-  .back-to-top { height: 40px; width: 40px; }
-}
-
 @media print {
   @page { margin: 12mm; }
   .app-main::before { display: none !important; }
@@ -1406,8 +1403,9 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
       #0b1120;
   }
   html[data-theme="dark"] .topbar {
-    position: relative;
-    z-index: 20;
+    position: sticky;
+    top: 0;
+    z-index: 950;
   }
 
   html[data-theme="dark"] #pageContent .dashboard-academic small { color: #94a3b8; }
@@ -1550,6 +1548,15 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
     font-weight: 400;
     line-height: 1.4;
   }
+}
+
+@media (max-width: 640px) {
+  .topbar { gap: 7px; min-height: 48px; padding: 4px 10px; }
+  .sidebar-toggle { height: 32px; width: 32px; }
+  .topbar-school, .header-clock span, .user-details { display: none; }
+  .topbar-actions { gap: 7px; }
+  .header-clock strong { font-size: 10px; margin-top: 0; }
+  .user-avatar { flex-basis: 30px; height: 30px; width: 30px; }
 }
 
 @media print {
