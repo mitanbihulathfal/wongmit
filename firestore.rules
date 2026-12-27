@@ -231,6 +231,22 @@
         allow read, write: if isAdmin();
       }
 
+      // Perangkat Ajar: Hasil Generate CP & TP (teks saja, tanpa PDF/base64)
+      match /teachingPlans/{planId} {
+        allow read: if activeUser();
+        allow create: if activeUser()
+          && request.resource.data.libraryStatus in ['none', 'pending'];
+        allow update: if activeUser() && (
+          request.auth.uid == resource.data.get('createdByUid', '')
+          || isAdmin()
+          || isHeadmaster()
+        );
+        allow delete: if activeUser() && (
+          request.auth.uid == resource.data.get('createdByUid', '')
+          || isAdmin()
+        );
+      }
+
       // Future module collections stay denied until explicit policies are reviewed.
       match /{document=**} {
         allow read, write: if false;

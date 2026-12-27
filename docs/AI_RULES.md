@@ -44,6 +44,7 @@ Identitas aplikasi dan identitas sekolah tetap dipisahkan:
    - Jalankan `git diff --check`.
    - Verifikasi tampilan Desktop, Mobile (≤ 640px), Mode Terang/Gelap, dan mode cetak (`@media print`).
 8. **Jika menemukan bug di luar tugas:** jangan langsung diperbaiki—catat dan laporkan ke pengguna.
+9. **Jangan pernah menyimpan file PDF/base64 ke Firestore** untuk fitur AI TP/CP; gunakan ekstraksi teks di browser (pdf.js).
 
 ---
 

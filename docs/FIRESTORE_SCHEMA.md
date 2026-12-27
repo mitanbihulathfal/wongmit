@@ -42,6 +42,12 @@ Last Update : Desember 2026
 
 ---
 
+### Koleksi Rencana Baru (Perangkat Ajar & AI TP/CP)
+- `teachingPlans` — menyimpan hasil generate CP & TP per guru, kelas, mapel, semester, dan tahun ajaran (berisi teks saja, **tanpa** file PDF/base64).
+  - Field utama: `teacherId`, `className`, `subjectId`, `subjectName`, `semesterScope`, `academicYear`, `cp`, `items` (array: `semester`, `chapterTitle`, `tp`, `iktp`), `notes`, `sourceType` (`library` | `upload_pdf` | `none`), `sourceTitle`, `libraryStatus` (`none` | `pending` | `approved` | `rejected`), `createdAt`, `updatedAt`.
+
+---
+
 # RINGKASAN `firestore.rules`
 
 Seluruh akses data umum mensyaratkan `activeUser()` (login + `users/{uid}.isActive == true`). Default-deny berlaku untuk `{document=**}`.

@@ -43,6 +43,11 @@ Seluruh fitur inti sudah aktif dan stabil. Fokus saat ini berada pada uji coba l
 
 ---
 
+## Pembaruan Aktif: Perangkat Ajar & AI TP/CP
+- Menu **Nilai Harian** sedang diganti labelnya menjadi **Perangkat Ajar** (tab tetap: `1. Bab & TP/CP`, `2. Input Nilai`, `3. Rekap Siap RDM`).
+- Backend `WONG-MIT-AI-Bridge` (`Kode.gs`) sudah diperbarui mendukung `action: "generate_tp_cp"` (Gemini) selain `action: "generate_stages"`.
+- Ekstraksi PDF lokal besar (100MB+) dilakukan di browser menggunakan `pdf.js` agar tidak membebani Firestore maupun GAS.
+
 # PENYEMPURNAAN UI/UX TERBARU (DESEMBER 2026)
 - **Sticky Slim Topbar** (`48px` di mobile, tombol menu sidebar `32×32px`).
 - **Tombol Back to Top** terintegrasi di dalam topbar (muncul setelah scroll > 300px, *auto-hide* setelah 2,8 detik idle, berkedip pelan, tersembunyi saat cetak).
