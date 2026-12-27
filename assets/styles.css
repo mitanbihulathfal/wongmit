@@ -152,6 +152,12 @@ button { cursor: pointer; }
 .app-main::before { background-image: var(--watermark-image, url("./logo-sekolah.png")); background-position: center; background-repeat: no-repeat; background-size: min(420px, 55vw); content: ""; inset: 0; opacity: .035; pointer-events: none; position: fixed; z-index: -1; }
 html[data-watermark-enabled="false"] .app-main::before { display: none; }
 .topbar { align-items: center; background: rgb(255 255 255 / 96%); border-bottom: 1px solid var(--line); display: flex; gap: 12px; justify-content: space-between; min-height: 72px; padding: 10px 16px; }
+.back-to-top { align-items: center; background: #173a60; border: 1px solid var(--gold); border-radius: 50%; bottom: 20px; box-shadow: 0 5px 16px rgb(15 41 66 / 24%); color: #fff; cursor: pointer; display: inline-flex; font: inherit; font-size: 22px; font-weight: 700; height: 42px; justify-content: center; line-height: 1; opacity: 0; padding: 0; pointer-events: none; position: fixed; right: 16px; transform: translateY(10px); transition: opacity .18s ease, transform .18s ease, background-color .18s ease; width: 42px; z-index: 900; }
+.back-to-top.is-visible { opacity: .85; pointer-events: auto; transform: translateY(0); }
+.back-to-top.is-visible:hover, .back-to-top.is-visible:focus-visible { opacity: 1; }
+.back-to-top:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+html[data-theme="dark"] .back-to-top { background: rgba(21, 29, 46, 0.88); border-color: #d4a843; color: #e5b84b; }
+html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .back-to-top.is-visible:focus-visible { background: #24314a; }
 .sidebar-toggle { align-items: center; background: var(--navy); border: 1px solid var(--gold); border-radius: 6px; color: #fff; display: inline-flex; flex: 0 0 auto; font-size: 26px; height: 40px; justify-content: center; line-height: 1; position: relative; width: 40px; z-index: 45; }
 .topbar-title { flex: 1 1 auto; min-width: 0; }
 .topbar-kicker { align-items: center; color: #738096; display: flex; font-size: 11px; font-weight: 600; gap: 8px; letter-spacing: 0; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -1061,6 +1067,10 @@ html[data-watermark-enabled="false"] .app-main::before { display: none; }
   .digital-book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+@media (max-width: 640px) {
+  .back-to-top { height: 40px; width: 40px; }
+}
+
 @media print {
   @page { margin: 12mm; }
   .app-main::before { display: none !important; }
@@ -1545,6 +1555,7 @@ html[data-watermark-enabled="false"] .app-main::before { display: none; }
 @media print {
   html { color-scheme: light !important; }
   .app-main::before { display: none !important; }
+  .back-to-top { display: none !important; }
   .topbar,
   .user-profile-dropdown,
   .dashboard-quick-access-menu,

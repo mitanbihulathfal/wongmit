@@ -62,6 +62,7 @@ const topbarAppName = document.querySelector("#topbarAppName");
 const appSidebar = document.querySelector("#appSidebar");
 const sidebarBackdrop = document.querySelector("#sidebarBackdrop");
 const pageContent = document.querySelector("#pageContent");
+const backToTopButton = document.querySelector("#backToTopButton");
 const navButtons = document.querySelectorAll("[data-page]");
 const navGroups = document.querySelectorAll("[data-nav-group]");
 const navGroupToggleButtons = document.querySelectorAll("[data-nav-group-toggle]");
@@ -116,6 +117,13 @@ function applyTheme(theme, { persist = false } = {}) {
 }
 
 applyTheme(document.documentElement.dataset.theme);
+
+function updateBackToTopVisibility() {
+  const isVisible = window.scrollY > 320;
+  backToTopButton.classList.toggle("is-visible", isVisible);
+  backToTopButton.setAttribute("aria-hidden", String(!isVisible));
+  backToTopButton.tabIndex = isVisible ? 0 : -1;
+}
 
 function setSidebarOpen(isOpen, { fromHistory = false } = {}) {
   const isMobile = !desktopBreakpoint.matches;
@@ -435,6 +443,7 @@ function navigateTo(pageName, { replace = false } = {}) {
 }
 
 function syncPageFromLocation() {
+  updateBackToTopVisibility();
   if (!currentProfile || appView.hidden) return;
   const destination = pageNameFromHash();
   if (window.location.hash !== `#${destination}`) {
@@ -497,6 +506,7 @@ function renderPage(pageName) {
   page.init?.(currentProfile || {});
   closeSidebar();
   updateNavigationSelection();
+  updateBackToTopVisibility();
 }
 
 window.addEventListener("wongmit:profile-updated", (event) => {
@@ -577,6 +587,10 @@ document.addEventListener("keydown", (event) => {
 desktopBreakpoint.addEventListener("change", closeSidebar);
 window.addEventListener("popstate", handleHistoryNavigation);
 window.addEventListener("hashchange", syncPageFromLocation);
+window.addEventListener("scroll", updateBackToTopVisibility, { passive: true });
+backToTopButton.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 document.addEventListener("click", (event) => {
   const pageLink = event.target.closest("[data-page-link]");
