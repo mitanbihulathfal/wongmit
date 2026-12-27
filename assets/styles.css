@@ -713,8 +713,9 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .rekap-summary-card { background: #fff; border: 1px solid #dce4ed; border-bottom: 3px solid var(--gold); border-radius: 8px; display: grid; gap: 6px; padding: 14px; }
 .rekap-summary-card span { color: #738096; font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .rekap-summary-card strong { color: var(--navy); font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; font-size: 22px; letter-spacing: 0; }
-.rekap-table-wrap { margin-top: 16px; }
+.rekap-table-wrap { -webkit-overflow-scrolling: touch; margin-top: 16px; max-height: calc(100vh - 160px); overflow: auto; }
 .rekap-table { min-width: 900px; }
+.rekap-table thead th { background: #eef3f8; position: sticky; top: 0; z-index: 20; }
 .rekap-table th[data-rekap-sort] { cursor: pointer; }
 .rekap-table th[data-rekap-sort]:hover { color: var(--blue); }
 .rekap-keterangan { border-radius: 999px; display: inline-block; font-size: 10px; font-weight: 700; padding: 5px 9px; white-space: nowrap; }
@@ -1507,6 +1508,11 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   html[data-theme="dark"] #pageContent .assessment-table input,
   html[data-theme="dark"] #pageContent .assessment-table select { color: #f1f5f9; }
 
+  html[data-theme="dark"] #pageContent .rekap-table thead th {
+    background: #192338;
+    color: #e5b84b;
+  }
+
   html[data-theme="dark"] .digital-book-cover {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1557,12 +1563,16 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   .topbar-actions { gap: 7px; }
   .header-clock strong { font-size: 10px; margin-top: 0; }
   .user-avatar { flex-basis: 30px; height: 30px; width: 30px; }
+  .attendance-actions { gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .attendance-actions button { font-size: 12px; min-height: 38px; padding: 6px 10px; }
 }
 
 @media print {
   html { color-scheme: light !important; }
   .app-main::before { display: none !important; }
   .back-to-top { display: none !important; }
+  .rekap-table-wrap { max-height: none !important; overflow: visible !important; }
+  .rekap-table thead th { position: static !important; }
   .topbar,
   .user-profile-dropdown,
   .dashboard-quick-access-menu,
