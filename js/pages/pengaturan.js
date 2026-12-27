@@ -19,7 +19,12 @@ const BACKUP_COLLECTIONS = [
   "students",
   "attendance",
   "extracurriculars",
-  "extracurricularAttendance"
+  "extracurricularAttendance",
+  "assessmentChapters",
+  "assessmentScores",
+  "homeworks",
+  "digitalBooks",
+  "activityLogs"
 ];
 
 const DEFAULT_APP_LOGO = "./assets/logo-aplikasi.png";
@@ -61,7 +66,15 @@ async function compressUploadedImage(file, maxDimension) {
     URL.revokeObjectURL(objectUrl);
   }
 }
-const OPTIONAL_BACKUP_COLLECTIONS = new Set(["extracurriculars", "extracurricularAttendance"]);
+const OPTIONAL_BACKUP_COLLECTIONS = new Set([
+  "extracurriculars",
+  "extracurricularAttendance",
+  "assessmentChapters",
+  "assessmentScores",
+  "homeworks",
+  "digitalBooks",
+  "activityLogs"
+]);
 const PROMOTION_SKIP = "__skip__";
 const PROMOTION_GRADUATE = "__graduate__";
 const PROMOTION_BATCH_SIZE = 450;
@@ -560,7 +573,15 @@ export function initPengaturan(profile) {
   async function createBackupData() {
     const backup = { format: "wongmit-v2-firestore-backup", version: 1, exportedAt: new Date().toISOString(), collections: {} };
     for (const collectionName of BACKUP_COLLECTIONS) {
-      const snapshot = await getDocs(collection(db, collectionName));
+      let snapshot;
+      try {
+        snapshot = await getDocs(collection(db, collectionName));
+      } catch (error) {
+        if (collectionName !== "activityLogs") throw error;
+        console.warn("Koleksi activityLogs tidak dapat dibaca dan dilewati dalam backup.", error);
+        backup.collections[collectionName] = {};
+        continue;
+      }
       backup.collections[collectionName] = {};
       snapshot.forEach((documentSnapshot) => {
         backup.collections[collectionName][documentSnapshot.id] = firestoreValue(documentSnapshot.data());
