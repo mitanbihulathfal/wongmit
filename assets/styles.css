@@ -1372,6 +1372,7 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   html[data-theme="dark"] .dashboard-attendance-row,
   html[data-theme="dark"] .dashboard-homework-card,
   html[data-theme="dark"] .dashboard-homework-today-item,
+  html[data-theme="dark"] .dashboard-homework-editor,
   html[data-theme="dark"] .rekap-summary-card,
   html[data-theme="dark"] .attendance-card,
   html[data-theme="dark"] .assessment-panel,
@@ -1554,6 +1555,65 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
     font-weight: 400;
     line-height: 1.4;
   }
+
+  html[data-theme="dark"] .topbar { z-index: 1100; }
+  html[data-theme="dark"] .topbar-profile-menu { z-index: 1100; }
+  html[data-theme="dark"] .user-profile-dropdown { z-index: 1101; }
+  html[data-theme="dark"] .dashboard-profile-card:has(#dashboardQuickAccessToggle[aria-expanded="true"]) {
+    overflow: visible;
+    z-index: 1000;
+  }
+  html[data-theme="dark"] .dashboard-start-wrap:has(#dashboardQuickAccessToggle[aria-expanded="true"]) {
+    overflow: visible;
+    z-index: 1001;
+  }
+  html[data-theme="dark"] .dashboard-quick-access-menu { z-index: 1002; }
+  html[data-theme="dark"] .user-profile-dropdown,
+  html[data-theme="dark"] .dashboard-quick-access-menu {
+    background: rgba(15, 23, 42, 0.98);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.58);
+  }
+  html[data-theme="dark"] .user-profile-dropdown a,
+  html[data-theme="dark"] .user-profile-dropdown button,
+  html[data-theme="dark"] .dashboard-quick-access-menu a,
+  html[data-theme="dark"] .dashboard-quick-access-menu button { color: #f1f5f9; }
+  html[data-theme="dark"] .user-profile-dropdown span,
+  html[data-theme="dark"] .dashboard-quick-access-menu svg { color: #93c5fd; }
+  html[data-theme="dark"] .user-profile-dropdown a:hover,
+  html[data-theme="dark"] .user-profile-dropdown button:hover,
+  html[data-theme="dark"] .user-profile-dropdown a:focus-visible,
+  html[data-theme="dark"] .user-profile-dropdown button:focus-visible,
+  html[data-theme="dark"] .dashboard-quick-access-menu a:hover,
+  html[data-theme="dark"] .dashboard-quick-access-menu button:hover,
+  html[data-theme="dark"] .dashboard-quick-access-menu a:focus-visible,
+  html[data-theme="dark"] .dashboard-quick-access-menu button:focus-visible {
+    background: #24314a;
+    color: #f8fafc;
+  }
+  html[data-theme="dark"] .dashboard-homework-editor {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.065), rgba(15, 23, 42, 0.72));
+    border-color: rgba(255, 255, 255, 0.12);
+    border-left-color: #d4a843;
+    color: #f1f5f9;
+  }
+  html[data-theme="dark"] .dashboard-homework-editor-heading h2 { color: #f1f5f9; }
+  html[data-theme="dark"] .dashboard-homework-editor-heading p { color: #94a3b8; }
+  html[data-theme="dark"] .dashboard-homework-form label > span { color: #cbd5e1; }
+  html[data-theme="dark"] .dashboard-homework-form input,
+  html[data-theme="dark"] .dashboard-homework-form select {
+    background: #0f172a;
+    border-color: rgba(148, 163, 184, 0.32);
+    color: #f1f5f9;
+  }
+  html[data-theme="dark"] .dashboard-homework-close {
+    background: #202b3f;
+    border-color: rgba(148, 163, 184, 0.32);
+    color: #f1f5f9;
+  }
+  html[data-theme="dark"] .dashboard-homework-close:hover { background: #29364b; }
 }
 
 @media (max-width: 640px) {
