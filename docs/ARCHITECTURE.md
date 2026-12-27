@@ -1,520 +1,115 @@
-# WONG MIT - ARCHITECTURE
+# WONG MIT v2 - ARCHITECTURE
 
-Versi : 2.0
+Versi : 2.0 (Firebase & GitHub Pages)
 Status : ACTIVE
-Last Update : September 2026
+Last Update : Desember 2026
+HEAD Baseline : `01ca4c4` (86 commit)
 
 ---
 
 # TUJUAN
 
-Dokumen ini menjelaskan arsitektur resmi aplikasi WONG MIT.
-
-Seluruh perubahan struktur project harus mengikuti dokumen ini.
-
-Perubahan besar pada arsitektur hanya boleh dilakukan setelah melalui proses audit dan persetujuan pengguna.
+Dokumen ini menjelaskan arsitektur aktual aplikasi **WONG MIT v2** setelah migrasi dari Google Apps Script + Spreadsheet (v1) ke **Firebase Authentication, Cloud Firestore, dan GitHub Pages**.
 
 ---
 
 # ARSITEKTUR UMUM
 
-WONG MIT menggunakan arsitektur:
-
-Google Apps Script (Backend)
-
-↓
-
-HTML Service
-
-↓
-
-Single Page Application (SPA)
-
-↓
-
-Google Spreadsheet (Database)
+```text
+Browser Pengguna (Desktop / HP)
+        ↓
+GitHub Pages (Hosting Statis — HTML, CSS, JS Vanilla)
+  - Sementara (uji): https://mitanbihulathfal.github.io/wongmit-v2/
+  - Target produksi: https://mitanbihulathfal.github.io/wongmit/
+        ↓
+Firebase JS SDK 11.10.0 (Auth & Cloud Firestore — project: wongmit-app)
+        ↓
+Google Drive (Tautan & Thumbnail PDF Pustaka Digital)
+        +
+Google Apps Script Bridge (Khusus endpoint generator tahapan AI di Nilai Harian)
+```
 
 ---
 
-# STRUKTUR WONG MIT - update 2026-08-24
+# LIBRARY & DEPENDENSI (CDN di `index.html`)
 
-apps-script/
-├── Code.js
-├── Absensi.js
-├── GuruMengajar.js
-├── Mapel.js
-├── Siswa.js
-├── Guru.js
-├── Kelas.js
-├── Dashboard.js
-├── Pengaturan.js
-├── Rekap.js
-├── index.html
-├── js_absensi.html
-├── js_gurumengajar.html
-├── js_mapel.html
-├── js_siswa.html
-├── js_guru.html
-├── js_kelas.html
-├── js_dashboard.html
-├── js_pengaturan.html
-└── js_rekap.html
-
-- `index.html` berfungsi sebagai shell/orchestrator, sedangkan logic domain ditempatkan pada partial frontend masing-masing.
-- Modul Rekap menggunakan boundary backend `Rekap.js` dan frontend `js_rekap.html`.
-- Shared utilities tetap berada pada boundary shared dan tidak diduplikasi ke modul domain.
-- Export engine bersama tetap terpisah dari boundary domain Rekap.
+- **Firebase JS SDK 11.10.0** (`gstatic`): App, Auth, Firestore.
+- **Tailwind CSS CDN** + stylesheet kustom `assets/styles.css`.
+- **SheetJS / XLSX 0.20.3** & **ExcelJS 4.4.0** (impor/ekspor Excel).
+- **jsPDF 2.5.2** & **jsPDF AutoTable 3.8.4** (ekspor PDF bersih dengan footer & nomor halaman).
+- **Google Fonts:** Plus Jakarta Sans.
+- Tidak ada `package.json`, build tool, maupun `storage.rules` — berjalan murni di browser.
 
 ---
 
-# BACKEND
+# STRUKTUR FILE AKTIF REPO
 
-Seluruh backend berada pada project Google Apps Script.
+```text
+.gitignore
+README.md
+firestore.rules
+index.html
+assets/
+├── favicon.png
+├── logo-aplikasi.png
+├── logo-sekolah.png
+└── styles.css
+docs/
+├── AI_RULES.md
+├── ARCHITECTURE.md
+├── CHANGELOG.md
+├── FIRESTORE_SCHEMA.md
+├── PROJECT_STATUS.md
+├── ROADMAP.md
+└── (arsip v1: DATABASE.md, AUDIT_SPRINT3_TO_4.md, Analisis_WONG_MIT.md,
+     MIGRATION_PLAN.md, REF_INVENTORY.md, SPRINT.md)
+js/
+├── app.js            (orchestrator SPA, hash routing, tema, sticky topbar, back-to-top)
+├── auth.js           (Firebase Auth login/logout/session)
+├── export-layout.js  (layout ekspor bersama / kop Cambria)
+├── export-ui.js      (loading state & validasi tabel kosong saat ekspor)
+├── firebase-init.js  (inisialisasi Firebase App, Auth, Firestore)
+├── pdf-export.js     (engine PDF jsPDF + footer + nomor halaman)
+├── print-utils.js    (utilitas cetak & WONG MIT CARD CR80)
+├── role-label.js     (resolusi label peran spesifik dari teachers)
+└── pages/
+    ├── absensi.js        (Absensi Harian, mode guru pengganti, action bar ramping)
+    ├── akun.js           (Pengaturan Akun & kompresi foto profil)
+    ├── dashboard.js      (Dashboard, cache memori 5 menit, Akses Cepat, Buat PR, PR Hari Ini)
+    ├── ekskul.js         (Master Ekskul, anggota, multi-pembina, absensi & rekap ekskul)
+    ├── guru.js           (CRUD, impor massal, kartu identitas CR80 guru)
+    ├── gurumengajar.js   (Jadwal guru mengajar & impor massal)
+    ├── kelas.js          (CRUD kelas)
+    ├── mapel.js          (CRUD mata pelajaran & impor massal)
+    ├── pengaturan.js     (4 kartu pengaturan, watermark global, backup/restore JSON)
+    ├── penilaian.js      (Nilai Harian, tahapan AI Gemini, catatan PR per tahap)
+    ├── pustaka.js        (Pustaka Digital, thumbnail Drive, impor JSON massal)
+    ├── rekap.js          (Rekap absensi, cascading filter, sticky header tabel, ekspor)
+    └── siswa.js          (CRUD, impor massal, ekspor Excel/PDF siswa)
+```
 
-Backend bertanggung jawab terhadap:
-
-- Login
-- Session
-- Validasi
-- Membaca Spreadsheet
-- Menulis Spreadsheet
-- Rekapitulasi
-- Export
-- Utility
-
-Backend tidak bertugas mengatur tampilan.
-
----
-
-# FRONTEND
-
-Frontend menggunakan:
-
-HTML
-
-CSS
-
-Bootstrap 5
-
-JavaScript Vanilla
-
-Tidak menggunakan framework seperti React, Vue, Angular, dan sejenisnya.
-
----
-
-# POLA SPA
-
-Aplikasi menggunakan konsep Single Page Application.
-
-Flow:
-
-Login
-
-↓
-
-Dashboard
-
-↓
-
-Sidebar
-
-↓
-
-Klik Menu
-
-↓
-
-loadPage()
-
-↓
-
-HTML dimuat secara dinamis
-
-↓
-
-JavaScript halaman dijalankan
-
-Halaman tidak melakukan reload penuh.
+*(File lokal ignored di `.gitignore`: `FirebaseConfig.txt` dan `_ref/`.)*
 
 ---
 
-# PEMISAHAN TUGAS
+# POLA SPA, STORAGE BROWSER & CACHE
 
-Backend
-
-- Mengolah data
-- Membaca Spreadsheet
-- Menulis Spreadsheet
-- Validasi
-
-Frontend
-
-- Menampilkan UI
-- Mengelola event
-- Render data
-- Loading
-- Empty State
-- UX
-
-Prinsip:
-
-Business Logic berada di Backend.
-
-Presentation Logic berada di Frontend.
+- **Routing:** SPA berbasis hash (`#dashboard`, `#absensi`, `#rekap`, `#ekskul`, `#penilaian`, `#pustaka`, `#akun`, dll.) dengan history routing.
+- **`localStorage`:**
+  - `wongmit.theme` — preferensi Mode Terang/Gelap per pengguna.
+  - `wongmit.watermark-settings` — cache lokal `watermarkEnabled` & `watermarkSource`.
+- **`sessionStorage`:**
+  - `assessment.initialTab`, `assessment.initialClassId`, `assessment.initialSubjectId`, `assessment.initialChapterId` — konteks navigasi dari pengingat PR ke halaman Nilai Harian (dibaca lalu dihapus saat inisialisasi).
+- **Cache Memori & Realtime Listener:**
+  - `dashboard.js`: cache data master di memori selama **5 menit** (berbagi *promise* pemuatan yang sedang berlangsung).
+  - `app.js`: state settings di memori + listener realtime `onSnapshot` untuk `settings/system` dan `settings/school`.
+  - Tidak menggunakan `enableIndexedDbPersistence` atau `persistentLocalCache`.
 
 ---
 
-# DATABASE
-
-Database utama adalah Google Spreadsheet.
-
-Spreadsheet menjadi satu-satunya sumber data (Single Source of Truth).
-
-Frontend tidak boleh menyimpan data permanen.
-
----
-
-# MAINTENANCE MODE GATE
-
-Sprint 4D. Global gate untuk `mode_maintenance` (Sheet `Pengaturan`).
-
-Alur:
-
-- Sumber kebenaran: server-side. Helper `isMaintenanceMode()` (`Sistem.js`) membaca Sheet fresh (fail-open); gate berada di `Auth.js`: `checkLogin()`, `checkSession()`, `checkRole()` — Admin-only bypass.
-- Bootstrap tanpa session: probe `getMaintenanceStatus()` (endpoint publik additive) sebelum menampilkan login — ON → Maintenance Page penuh; OFF/gagal → alur login existing 100% normal.
-- Session/resume non-Admin saat ON: `checkSession()` → `false` → probe → Maintenance Page.
-- Active tab: RPC ditolak `checkRole()` dengan pesan khusus; failure handler navigasi mengarahkan ke Maintenance Page.
-- Maintenance Page (frontend `index.html`) murni presentasi; otoritas tetap server-side.
-- `getAppInfo()` tidak memuat `modeMaintenance`; `doGet()` tidak berubah.
-- Maintenance OFF = perilaku existing 100% normal.
-
----
-
-# IDENTITY & BRANDING ARCHITECTURE
-
-Identitas aplikasi dan identitas sekolah merupakan dua boundary yang berbeda dan tidak boleh dicampurkan.
-
-## IDENTITAS APLIKASI
-
-Identitas aplikasi berlaku pada level deployment/platform.
-
-Data utama:
-
-* `nama_aplikasi`
-* `logo_aplikasi`
-* `favicon`
-* `versi_aplikasi`
-
-Pemilik kontrak baca:
-`getAppInfo()`
-
-Identity aplikasi harus dapat diakses sebelum login apabila diperlukan oleh halaman login.
-
-## IDENTITAS SEKOLAH
-
-Identitas sekolah merupakan konfigurasi sekolah pada deployment tersebut.
-
-Data utama:
-
-* `nama_sekolah`
-* `kepala_sekolah`
-* `logo_sekolah`
-
-Pemilik kontrak baca:
-`getSchoolIdentity(sessionId)`
-
-Identitas sekolah digunakan setelah autentikasi.
-
-## ATURAN PEMISAHAN
-
-* Nama sekolah tidak boleh menjadi bagian permanen dari metadata aplikasi.
-* Nama aplikasi tidak boleh dianggap sebagai nama sekolah.
-* `logo_aplikasi` dan `favicon` adalah identitas aplikasi.
-* `logo_sekolah` adalah identitas sekolah.
-* Kontrak lama yang masih membawa field lintas-boundary tidak boleh dihapus mendadak apabila masih digunakan; migrasi dilakukan bertahap dan backward compatible.
-
-## GITHUB PAGES WRAPPER & FAVICON PRODUCTION
-
-Production WONG MIT berjalan dengan arsitektur wrapper:
-
-root `index.html` (GitHub Pages)
-
-↓
-
-iframe Apps Script `/exec`
-
-↓
-
-sandbox Apps Script (googleusercontent)
-
-↓
-
-`getAppInfo()`
-
-↓
-
-`faviconUrl` (derived File ID via resolver)
-
-↓
-
-postMessage ke `window.top`
-
-↓
-
-listener root wrapper
-
-↓
-
-`<link rel="icon">`
-
-↓
-
-tab browser production
-
-Fakta arsitektur:
-
-* Root `index.html` (GitHub Pages) dan `apps-script/index.html` (HTML Service) adalah dua dokumen berbeda; iframe dan wrapper tidak berbagi origin.
-* Favicon tab browser production berasal dari root wrapper (dokumen top-level), bukan dari dokumen iframe.
-* Karena lintas-origin, pengiriman favicon dilakukan dengan `postMessage` (type `wongmit-favicon`) dari iframe Apps Script ke `window.top`, dengan validasi ketat di wrapper (URL HTTPS hostname `drive.google.com` saja).
-* Fallback favicon statis pada root wrapper tetap tersedia dan dipakai bila tidak ada payload valid.
-* Saat `/exec` Apps Script dibuka langsung, tab top-level adalah bootstrap Google Apps Script, sehingga favicon tab tetap favicon bawaan Google Apps Script — batasan platform, bukan kustomisasi yang mungkin dari kode aplikasi.
-* Sheet `Pengaturan` tetap menyimpan File ID favicon sebagai sumber konfigurasi; derived URL hanya bergerak saat runtime.
-
-## MODEL DEPLOYMENT
-
-Arsitektur yang ditargetkan adalah:
-
-1 deployment WONG MIT
-+
-1 Spreadsheet sekolah
-
-untuk setiap sekolah.
-
-Dengan model ini data sekolah tetap terisolasi pada deployment/database masing-masing tanpa memerlukan tenant column pada database existing.
-
----
-
-# ENGINE
-
-Satu fitur hanya memiliki satu engine utama.
-
-Contoh:
-
-Rekap Absensi
-
-↓
-
-getRekap()
-
-Bukan:
-
-getRekapGuru()
-
-getRekapUmum()
-
-getRekapWali()
-
-Prinsip ini diterapkan untuk mengurangi duplikasi.
-
----
-
-# REUSABLE
-
-Setiap utility harus dapat digunakan kembali.
-
-Apabila sudah ada fungsi yang memiliki tujuan sama:
-
-Gunakan fungsi tersebut.
-
-Jangan membuat fungsi baru dengan logika yang sama.
-
----
-
-# CSS
-
-CSS menggunakan pendekatan scoped.
-
-Setiap halaman memiliki namespace sendiri.
-
-Contoh:
-
-rekap-
-
-pengaturan-
-
-dashboard-
-
-guru-
-
-kelas-
-
-siswa-
-
-absensi-
-
-Tidak diperbolehkan membuat CSS global tanpa alasan yang kuat.
-
----
-
-# HTML
-
-Struktur HTML setiap halaman mengikuti pola berikut:
-
-SECTION HEADER
-
-↓
-
-SECTION FILTER
-
-↓
-
-SECTION ACTION
-
-↓
-
-SECTION SUMMARY
-
-↓
-
-SECTION DATA
-
-↓
-
-SECTION LOADING
-
-↓
-
-SECTION EMPTY STATE
-
-↓
-
-SECTION MODAL (jika diperlukan)
-
-Urutan dibuat konsisten agar mudah dipelihara.
-
----
-
-# JAVASCRIPT
-
-Prinsip utama:
-
-- Hindari duplikasi
-- Hindari magic number
-- Hindari inline style yang berlebihan
-- Hindari query selector berulang
-- Gunakan event yang sudah ada apabila memungkinkan
-
----
-
-# RESPONSIVE
-
-Semua halaman wajib mendukung:
-
-Desktop
-
-Tablet
-
-Mobile
-
-Prioritas desain:
-
-Desktop terlebih dahulu.
-
-Kemudian disempurnakan untuk Mobile.
-
----
-
-# GLOBAL COMPONENT
-
-Beberapa komponen dirancang menjadi standar seluruh aplikasi.
-
-Contoh:
-
-Loading
-
-Empty State
-
-Summary Card
-
-Konfirmasi
-
-Toast / Notifikasi
-
-Komponen tersebut harus memiliki tampilan yang konsisten.
-
----
-
-# GLOBAL LOADER
-
-Roadmap aplikasi akan memiliki satu Global Loader resmi WONG MIT.
-
-Halaman Rekap menjadi pondasi visual pertama.
-
-Implementasi global dilakukan setelah desain dinyatakan stabil.
-
----
-
-# PENGEMBANGAN
-
-Setiap perubahan dilakukan melalui Sprint.
-
-Flow:
-
-Audit
-
-↓
-
-Implementasi
-
-↓
-
-Review
-
-↓
-
-Testing Desktop
-
-↓
-
-Testing Mobile
-
-↓
-
-LOLOS
-
-↓
-
-Baru lanjut Sprint berikutnya.
-
----
-
-# LARANGAN
-
-Jangan mengubah:
-
-- Struktur SPA
-- Routing
-- Flow aplikasi
-- Struktur database
-- ID penting
-- Event penting
-
-tanpa persetujuan pengguna.
-
----
-
-# TUJUAN AKHIR
-
-Arsitektur WONG MIT harus:
-
-✓ Stabil
-
-✓ Mudah dipelihara
-
-✓ Mudah dikembangkan
-
-✓ Minim duplikasi
-
-✓ Konsisten
-
-✓ Siap digunakan dalam jangka panjang.
+# STANDAR UI/UX & KEAMANAN
+
+1. **Sticky Slim Topbar & Back to Top:** Topbar `position: sticky; top: 0; z-index: 950` (`48px` di mobile `≤ 640px`, tombol sidebar `32×32px`). Tombol Back to Top terintegrasi di dalam topbar (muncul `scrollY > 300`, *auto-hide* setelah 2,8 detik idle, tersembunyi saat cetak).
+2. **Absensi & Rekap Mobile:** Kontainer & tombol aksi bawah Absensi (*Hadir Semua* & *Simpan Absensi*) dirampingkan; header tabel (`thead`) Rekap di-freeze (`sticky`) saat scroll vertikal.
+3. **Mode Gelap (`[data-theme="dark"]`):** Gaya iOS dark glassmorphism. Dropdown (**Akses Cepat**, **Profil Topbar**) dan modal (**Buat PR**, form bab, tahapan pertemuan) wajib memiliki `z-index` yang benar dan kontras teks tinggi.
+4. **Keamanan:** API Key dibatasi di Google Cloud Console (`mitanbihulathfal.github.io` + port uji lokal) dan seluruh akses Firestore dikontrol oleh `firestore.rules` (default-deny).

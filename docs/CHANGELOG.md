@@ -31,6 +31,33 @@ Catatan
 
 # RIWAYAT
 
+## 2026-12 (WONG MIT v2 — Firebase & GitHub Pages)
+
+### Milestone UI/UX, Keamanan & Dark Mode
+- `01ca4c4` — **fix(dark-mode):** Perbaikan `z-index` dropdown **Akses Cepat** & **Profil Topbar**, penegasan latar/kontras Mode Gelap, serta latar modal **Buat PR**.
+- `e145718` — **style(absensi,rekap):** Perampingan kontainer & tombol aksi bawah Absensi (*Hadir Semua* & *Simpan Absensi*) serta *sticky/freeze* header tabel (`thead`) di halaman Rekap.
+- `2c2bb98` — **feat(ui):** Topbar menjadi `sticky` dan lebih ramping (`48px` di mobile, tombol sidebar `32×32px`) dengan tombol **Back to Top** *auto-hide* di dalam topbar (muncul `scrollY > 300`, hilang setelah 2,8 detik idle).
+- `1f422a6` — **feat(ui):** Penambahan awal tombol floating Back to Top (digantikan oleh versi topbar di `2c2bb98`).
+- **Security (Google Cloud Console & Audit):** API Key Restriction proyek `wongmit-app` aktif untuk domain `mitanbihulathfal.github.io` dan port uji lokal; audit *read-only* `firestore.rules` selesai tanpa temuan celah keamanan.
+
+### Milestone Pustaka Digital & Mode Gelap (iOS Glassmorphism)
+- `62bcb96` — **style(pustaka):** Perbaikan rasio thumbnail cover PDF (*portrait contain fit*) agar tidak terpotong.
+- `a1ee000` — **feat(pustaka):** Menampilkan thumbnail cover PDF dari Google Drive dengan fallback aman.
+- `f5022c8` – `eb3246c` — **feat/fix(theme):** Toggle Mode Gelap per pengguna di menu akun topbar, efek *iOS dark glassmorphism*, serta perbaikan kontras tombol/form bab/Tahapan Pertemuan.
+
+### Milestone Watermark, Cache & PDF Export
+- `a2b5bfd` — **style(sidebar):** Wadah kaca logo sidebar & penyelarasan header brand.
+- `bfb1e35` — **perf(firestore):** Deduplikasi pembacaan settings dan cache memori data master Dashboard (5 menit).
+- `d0c724e` – `a3743ec` — **feat/fix(watermark):** Toggle watermark global Admin (`settings/system`), loading state & validasi tabel kosong saat ekspor.
+- `2e76fae` – `ff5c95a` — **feat/fix(pdf):** Ekspor PDF bersih dengan `jsPDF` + footer kustom + nomor halaman.
+
+### Milestone Inti WONG MIT v2 (Migrasi dari v1)
+- `7129e38` – `3b39e88` — Branding v2, font **Plus Jakarta Sans**, resolusi peran spesifik, Pengaturan Akun + kompresi foto profil, kartu identitas guru **WONG MIT CARD** CR80, dan kop ekspor Cambria.
+- `c69c129` – `598aca2` — **Pustaka Digital** (impor JSON massal, preview Drive, fullscreen) & pengingat **PR Hari Ini** berbasis koleksi `homeworks`.
+- `155d1e8` – `b7637ff` — Modul **Nilai Harian** (`assessmentChapters`, `assessmentScores`), generator tahapan AI Gemini via Apps Script bridge, dan catatan PR per tahap.
+- `56fc26c` – `3a6d291` — Modul **Ekstrakurikuler** (multi-pembina Guru Ekskul, anggota, absensi, rekap, backup/restore JSON).
+- `9a66a81` – `e3fbe95` — Inisialisasi WONG MIT v2 (Firebase Auth + Cloud Firestore + `firestore.rules`), CRUD master data, impor massal, ekspor Excel/PDF profesional, 4 kartu Pengaturan, dan backup/restore JSON bertahap.
+
 ## 2026-09-01
 
 ### Sprint 3A-3.5 — Application Identity Consumer: Sidebar & Title
