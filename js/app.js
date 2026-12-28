@@ -103,6 +103,11 @@ let sidebarHistoryEntry = false;
 let pendingPageNavigation = null;
 let backToTopIdleTimer = null;
 const desktopBreakpoint = window.matchMedia("(min-width: 768px)");
+const scrollRoot = () => document.scrollingElement || document.documentElement;
+
+function currentScrollTop() {
+  return Math.max(window.scrollY || 0, scrollRoot().scrollTop || 0, pageContent?.scrollTop || 0);
+}
 
 function applyTheme(theme, { persist = false } = {}) {
   const normalizedTheme = theme === "dark" ? "dark" : "light";
@@ -124,14 +129,14 @@ function updateBackToTopVisibility() {
     window.clearTimeout(backToTopIdleTimer);
     backToTopIdleTimer = null;
   }
-  const isVisible = window.scrollY > 300;
+  const isVisible = currentScrollTop() > 300;
   backToTopButton.classList.toggle("is-visible", isVisible);
   backToTopButton.setAttribute("aria-hidden", String(!isVisible));
   backToTopButton.tabIndex = isVisible ? 0 : -1;
   if (isVisible) {
     backToTopIdleTimer = window.setTimeout(() => {
       backToTopIdleTimer = null;
-      if (window.scrollY > 300) {
+      if (currentScrollTop() > 300) {
         backToTopButton.classList.remove("is-visible");
         backToTopButton.setAttribute("aria-hidden", "true");
         backToTopButton.tabIndex = -1;
@@ -603,8 +608,11 @@ desktopBreakpoint.addEventListener("change", closeSidebar);
 window.addEventListener("popstate", handleHistoryNavigation);
 window.addEventListener("hashchange", syncPageFromLocation);
 window.addEventListener("scroll", updateBackToTopVisibility, { passive: true });
+document.addEventListener("scroll", updateBackToTopVisibility, { passive: true, capture: true });
 backToTopButton.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
+  scrollRoot().scrollTo({ top: 0, behavior: "smooth" });
+  if (pageContent && pageContent.scrollTop > 0) pageContent.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 document.addEventListener("click", (event) => {
