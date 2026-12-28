@@ -20,6 +20,15 @@ const clean = (value) => String(value ?? "").trim();
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const idForScore = (classId, subjectId, chapterId) => `${classId}_${subjectId}_${chapterId}`;
 const semesterValueForExport = (value) => String(value || "-").replace(/^semester\s+/i, "").toLocaleUpperCase("id");
+const semesterLabels = ["Semester 1", "Semester 2"];
+const semesterNumber = (value) => {
+  const name = clean(value).toLowerCase().replace(/^semester\s+/, "");
+  if (["2", "ii", "dua", "genap"].includes(name)) return 2;
+  if (["1", "i", "satu", "ganjil"].includes(name)) return 1;
+  return 0;
+};
+const chapterTitleKey = (title) => clean(title).toLocaleLowerCase("id").replace(/\s+/g, " ");
+const bookIcon = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 39c-4-4-9-5-17-5V12c8 0 13 1 17 5m0 22c4-4 9-5 17-5V24M24 39V17c2-2 4-3 7-4M12 20c3 0 6 1 8 2m-8 4c3 0 6 1 8 2m8 1c2-1 5-2 8-2"/><path class="assessment-book-spark" d="M38 5c.5 4.5 2.5 6.5 7 7-4.5.5-6.5 2.5-7 7-.5-4.5-2.5-6.5-7-7 4.5-.5 6.5-2.5 7-7Z"/></svg>`;
 
 function profileRoles(profile) {
   return [profile.role, ...(Array.isArray(profile.roles) ? profile.roles : [])].filter(Boolean).map((role) => clean(role).toLowerCase().replace(/[ _-]+/g, ""));
@@ -144,28 +153,38 @@ export function renderPenilaian() {
       <section id="assessmentChapterEditor" class="assessment-full-editor" aria-labelledby="assessmentEditorTitle" hidden>
         <button class="assessment-back-button" type="button" data-assessment-action="cancel-editor">&larr; Kembali ke Daftar Bab</button>
         <form id="assessmentChapterForm" class="master-dialog-form assessment-editor-form">
-          <div class="master-dialog-header assessment-editor-heading"><div><p class="page-eyebrow">PERSIAPAN MATERI</p><h2 id="assessmentEditorTitle">Tambah Bab</h2><p>Lengkapi identitas bab dan susun tahapan yang akan dinilai.</p></div></div>
+          <div class="master-dialog-header assessment-editor-heading"><div><p class="page-eyebrow">PERSIAPAN MATERI</p><h2 id="assessmentEditorTitle">Siapkan Bab &amp; Penilaian</h2><p>Lengkapi identitas bab dan susun tahapan yang akan dinilai.</p></div></div>
           <div class="master-dialog-body">
             <h3 class="assessment-identity-title">Identitas Bab</h3>
             <input id="assessmentChapterId" type="hidden">
             <label class="master-field"><span>Kelas</span><select id="assessmentChapterClass" required></select></label>
             <label class="master-field"><span>Mapel</span><select id="assessmentChapterSubject" required></select></label>
             <label class="master-field"><span>Kode / No Urut Bab</span><input id="assessmentChapterOrder" type="text" maxlength="20" placeholder="1" required></label>
-            <label class="master-field"><span>Nama Bab / Materi</span><input id="assessmentChapterTitle" type="text" maxlength="120" placeholder="Bab I - Al-Qur'an" required></label>
-            <label class="master-field"><span>Tujuan Pembelajaran Global (TP / CP)</span><textarea id="assessmentChapterTp" rows="3" placeholder="Tuliskan satu kalimat tujuan pembelajaran bab ini..." required></textarea></label>
+            <label class="master-field"><span>Semester</span><select id="assessmentChapterSemester"><option>Semester 1</option><option>Semester 2</option></select></label>
+            <label id="assessmentChapterSourceField" class="master-field" hidden><span>Ambil identitas bab dari Acuan TP/CP (opsional)</span><select id="assessmentChapterTitlePlan"></select></label>
+            <label class="master-field assessment-wide-field"><span>Judul Bab</span><input id="assessmentChapterTitle" type="text" maxlength="120" placeholder="Bab I - Al-Qur'an" required></label>
+            <label class="master-field"><span>Tujuan Pembelajaran Global (TP)</span><textarea id="assessmentChapterTp" rows="3" placeholder="Tuliskan tujuan pembelajaran bab ini..." required></textarea></label>
+            <label class="master-field"><span>Indikator Ketercapaian (IKTP)</span><textarea id="assessmentChapterIktp" rows="3" placeholder="Tuliskan indikator ketercapaian bab ini..."></textarea></label>
             <div class="tp-plan-quick"><label>Ambil TP dari rencana tersimpan<select id="assessmentSavedPlan"><option value="">Pilih rencana ajar</option></select></label><button class="master-secondary-button" type="button" data-assessment-action="use-saved-tp">Gunakan TP</button></div>
             <section class="assessment-stage-editor" aria-labelledby="assessmentStagesTitle">
-              <div class="assessment-stage-editor-heading"><div><h3 id="assessmentStagesTitle">Tahapan Pertemuan &amp; Penilaian</h3><p>Atur kegiatan dan nilai yang akan diisi guru.</p></div><button class="master-secondary-button" type="button" data-assessment-action="generate-stages">✨ Susun Otomatis (AI)</button></div>
+              <div class="assessment-stage-editor-heading"><div><h3 id="assessmentStagesTitle">Panduan Mengajar &amp; Penilaian Harian</h3><p>Atur kegiatan dan penilaian per pertemuan, lalu tinjau sebelum menyimpan.</p></div><button class="assessment-ai-button" type="button" data-assessment-action="generate-stages">Susun Otomatis dengan AI</button></div>
               <p id="assessmentEditorNotice" class="assessment-editor-notice" role="status" aria-live="polite"></p>
               <div id="assessmentStageRows" class="assessment-stage-rows"></div>
               <button class="assessment-add-stage" type="button" data-assessment-action="add-stage">＋ Tambah Pertemuan</button>
             </section>
           </div>
-          <div class="master-dialog-footer assessment-sticky-actions"><button class="master-secondary-button" type="button" data-assessment-action="cancel-editor">Batal</button><button class="assessment-primary-button" type="submit">Setujui &amp; Simpan Bab</button></div>
+          <div class="master-dialog-footer assessment-sticky-actions"><button class="master-secondary-button" type="button" data-assessment-action="cancel-editor">Batal</button><button class="assessment-primary-button" type="submit">Simpan Panduan &amp; Penilaian</button></div>
         </form>
       </section>
       <section id="assessmentPrintArea" class="assessment-print-area" aria-label="Rekap nilai"></section>
-      <div id="tpGeneratorModal" class="tp-generator-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="tpGeneratorTitle"><section class="tp-generator-dialog"><header><div><p class="page-eyebrow">PERANGKAT AJAR</p><h2 id="tpGeneratorTitle">Buat TP/CP (AI)</h2><p id="tpGeneratorContext"></p></div><button type="button" data-tp-action="close" aria-label="Tutup">×</button></header><div class="tp-generator-body"><label>Kelas &amp; Mapel<input id="tpGeneratorIdentity" readonly></label><label>Cakupan<select id="tpSemester"><option>Semester 1</option><option>Semester 2</option><option>2 Semester</option></select></label><label>Sumber<select id="tpSource"><option value="none">Tanpa Buku</option><option value="library">Pustaka Digital</option><option value="upload_pdf">Upload PDF Lokal</option></select></label><label id="tpBookWrap" hidden>Pilih buku<select id="tpBook"></select></label><label id="tpPdfWrap" hidden>File PDF<input id="tpPdf" type="file" accept="application/pdf,.pdf"></label><p id="tpPdfStatus" class="tp-generator-status"></p><label>Catatan / Prompt Tambahan Guru<textarea id="tpExtraPrompt" rows="3" placeholder="Opsional"></textarea></label><p id="tpGeneratorStatus" class="tp-generator-status" role="status"></p><div id="tpGeneratorResult"></div></div><footer id="tpGeneratorActions"><button type="button" class="master-secondary-button" data-tp-action="close">Cancel</button><button type="button" class="master-secondary-button" data-tp-action="download" hidden>Download Saja (.docx)</button><button type="button" class="master-secondary-button" data-tp-action="save" hidden>Simpan</button><button type="button" class="assessment-primary-button" data-tp-action="submit">Hasilkan TP &amp; CP</button><button type="button" class="assessment-primary-button" data-tp-action="submit-pending" hidden>Simpan &amp; Ajukan ke Pustaka Digital</button></footer></section></div>
+      <dialog id="assessmentPlanDrawer" class="assessment-plan-drawer" aria-labelledby="assessmentPlanDrawerTitle">
+        <header><div><p class="page-eyebrow">ACUAN KURIKULUM</p><h2 id="assessmentPlanDrawerTitle"></h2><span class="assessment-year" id="assessmentPlanDrawerYear"></span></div><button type="button" class="assessment-drawer-close" data-drawer-action="close" aria-label="Tutup acuan" autofocus>×</button></header>
+        <div class="assessment-drawer-body" id="assessmentPlanDrawerBody"></div>
+        <footer><button type="button" class="assessment-ai-button" data-drawer-action="regenerate">Generate Ulang (AI)</button><button type="button" class="assessment-primary-button" data-drawer-action="edit">Edit TP/CP</button></footer>
+      </dialog>
+      <div id="tpGeneratorModal" class="tp-generator-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="tpGeneratorTitle"><section class="tp-generator-dialog"><header><div><p class="page-eyebrow">PERANGKAT AJAR</p><h2 id="tpGeneratorTitle">Buat TP/CP (AI)</h2><p id="tpGeneratorContext"></p></div><button type="button" data-tp-action="close" aria-label="Tutup">×</button></header><div class="tp-generator-body"><label>Kelas &amp; Mapel<input id="tpGeneratorIdentity" readonly></label><label>Cakupan<select id="tpSemester"><option value="Semester 1">Semester 1</option><option value="Semester 2">Semester 2</option><option value="2 Semester" selected>Semua Semester</option></select></label><label>Sumber<select id="tpSource"><option value="none">Tanpa Buku</option><option value="library">Pustaka Digital</option><option value="upload_pdf">Upload PDF Lokal</option></select></label><p id="tpNoBookWarning" class="tp-no-book-warning" hidden>Perhatian: Tanpa file buku (PDF), hasil AI berpotensi tidak akurat atau melenceng dari buku pegangan Anda. Wajib periksa kembali sebelum disimpan.</p><div id="tpBookWrap" class="tp-book-wrap" hidden><label for="tpBookSearch">Pilih buku dari Pustaka Digital</label><input id="tpBookSearch" type="search" autocomplete="off" placeholder="Cari judul, kelas, mapel, atau jenis buku"><div id="tpBookOptions" class="tp-book-options" role="listbox" hidden></div><input id="tpBook" type="hidden"></div><label id="tpPdfWrap" hidden>File PDF<input id="tpPdf" type="file" accept="application/pdf,.pdf"></label><p id="tpPdfStatus" class="tp-generator-status"></p><label>Catatan / Prompt Tambahan Guru<textarea id="tpExtraPrompt" rows="3" placeholder="Opsional"></textarea></label><div class="tp-generator-status-row"><p id="tpGeneratorStatus" class="tp-generator-status" role="status"></p><button type="button" class="tp-regenerate-button" data-tp-action="regenerate" hidden>Generate Ulang</button></div><div id="tpGeneratorResult"></div></div><footer id="tpGeneratorActions"><button type="button" class="master-secondary-button" data-tp-action="close">Cancel</button><button type="button" class="master-secondary-button" data-tp-action="download" hidden>Download Saja (.docx)</button><button type="button" class="master-secondary-button" data-tp-action="save" hidden>Simpan</button><button type="button" class="assessment-primary-button" data-tp-action="submit">Hasilkan TP &amp; CP</button><button type="button" class="assessment-primary-button" data-tp-action="submit-pending" hidden>Simpan &amp; Ajukan ke Pustaka Digital</button></footer></section></div>
+      <div id="tpConfirmModal" class="tp-confirm-backdrop" hidden role="alertdialog" aria-modal="true"><section class="tp-confirm-dialog"><h2 id="tpConfirmTitle"></h2><p id="tpConfirmMessage"></p><footer><button type="button" class="master-secondary-button" data-confirm-action="cancel">Batal</button><button type="button" class="assessment-primary-button" data-confirm-action="accept">Lanjutkan</button></footer></section></div>
+      <div id="tpToast" class="tp-toast" role="status" aria-live="polite" hidden></div>
     </section>`;
 }
 
@@ -190,7 +209,7 @@ export async function initPenilaian(profile) {
   const state = {
     classes: [], subjects: [], students: [], assignments: [], chapters: [], scores: [], homeworks: [], books: [], plans: [], generatedPlan: null,
     academicYear: "-", semester: "-", tab: initialTab === "scores" ? "scores" : "chapters", classId: initialClassId, subjectId: initialSubjectId, chapterId: initialChapterId,
-    busy: false, homeworkEditorOpen: false, homeworkId: "", homeworkStageId: "", dialogStageBaseline: [],
+    busy: false, homeworkEditorOpen: false, homeworkId: "", homeworkStageId: "", dialogStageBaseline: [], editorSourceKey: "", editorSession: 0, chapterSaving: false, drawerPlanId: "", editingPlanId: "", selectedBookId: "", generatorBusy: false,
     schoolName: "MIS TANBIHUL ATHFAL", schoolAddress: "", schoolLogo: "./assets/logo-sekolah.png", appName: "WONG MIT"
   };
 
@@ -255,14 +274,82 @@ export async function initPenilaian(profile) {
     </div>`;
   }
 
+  function semesterForItem(item, scope, index) {
+    const number = semesterNumber(item.semester);
+    if (number) return semesterLabels[number - 1];
+    if (scope === "Semester 2") return "Semester 2";
+    if (scope === "2 Semester") return index % 2 ? "Semester 2" : "Semester 1";
+    return "Semester 1";
+  }
+
+  function plansForSelection(classId = state.classId, subjectId = state.subjectId) {
+    const className = state.classes.find((item) => item.id === classId)?.name;
+    const timestamp = (plan) => plan.updatedAt?.toMillis?.() || plan.createdAt?.toMillis?.() || 0;
+    return state.plans.filter((plan) => plan.className === className && plan.subjectId === subjectId
+      && (!plan.academicYear || plan.academicYear === state.academicYear || state.academicYear === "-"))
+      .sort((a, b) => timestamp(b) - timestamp(a));
+  }
+
+  function chapterEntries() {
+    const references = savedPlanItems();
+    const linked = new Set();
+    const sameYear = (chapter) => !chapter.academicYear || state.academicYear === "-" || chapter.academicYear === state.academicYear;
+    const entries = state.chapters.filter((chapter) => chapter.classId === state.classId && chapter.subjectId === state.subjectId
+      && (!chapter.academicYear || state.academicYear === "-" || chapter.academicYear === state.academicYear)).map((chapter) => {
+      const semester = semesterLabels[(semesterNumber(chapter.semester) || semesterNumber(state.semester) || 1) - 1];
+      const reference = sameYear(chapter) ? references.find(({ key }) => key === chapter.planItemKey)
+        || references.find((ref) => ref.semester === semester && chapterTitleKey(ref.item.chapterTitle) === chapterTitleKey(chapter.title)) : null;
+      if (reference) linked.add(reference.identity);
+      return { chapter, reference, semester: reference?.semester || semester, order: chapter.order, title: chapter.title, tp: chapter.tpText || reference?.item.tp };
+    });
+    references.forEach((reference) => {
+      if (linked.has(reference.identity)) return;
+      linked.add(reference.identity);
+      entries.push({ reference, semester: reference.semester, order: reference.order, title: reference.item.chapterTitle || `Bab ${reference.order}`, tp: reference.item.tp });
+    });
+    return entries.sort((a, b) => String(a.order).localeCompare(String(b.order), "id", { numeric: true }));
+  }
+
   function renderChapterPanel() {
-    const items = state.chapters.filter((item) => item.classId === state.classId && item.subjectId === state.subjectId).sort((a, b) => String(a.order).localeCompare(String(b.order), "id", { numeric: true }));
-    return `<section class="assessment-panel" role="tabpanel"><p class="assessment-tip">Pilih kelas dan mapel, lalu tambahkan bab beserta tujuan pembelajarannya.</p>
-      ${renderFilter()}
-      <div class="assessment-toolbar"><div><h2>Daftar Bab</h2><p>Semester ${escapeHtml(state.semester)} · Tahun Ajaran ${escapeHtml(state.academicYear)}</p></div><div class="assessment-toolbar-actions"><button type="button" class="master-secondary-button" data-assessment-action="generate-tp-cp" ${!state.classId || !state.subjectId ? "disabled" : ""}>Buat TP/CP (AI)</button><button type="button" class="assessment-primary-button" data-assessment-action="add-chapter" ${!state.classId || !state.subjectId ? "disabled" : ""}>＋ Tambah Bab</button></div></div>
-      ${state.plans.filter((plan) => plan.className === state.classes.find((item) => item.id === state.classId)?.name && plan.subjectId === state.subjectId).length ? `<h3>TP/CP Tersimpan</h3><div class="tp-saved-list">${state.plans.filter((plan) => plan.className === state.classes.find((item) => item.id === state.classId)?.name && plan.subjectId === state.subjectId).map((plan) => `<article><strong>${escapeHtml(plan.semesterScope)} · ${escapeHtml(plan.academicYear)}</strong><p>${escapeHtml(plan.cp)}</p><button type="button" data-assessment-action="use-plan" data-id="${escapeHtml(plan.id)}">Lihat daftar TP/CP</button></article>`).join("")}</div>` : ""}
-      <div class="assessment-chapter-list">${items.length ? items.map((item) => `<article class="assessment-chapter-card"><div><span class="assessment-chapter-order">${escapeHtml(item.order)}</span><div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.tpText || "Belum ada TP/CP")}</p></div></div><div class="assessment-row-actions"><button type="button" data-assessment-action="edit-chapter" data-id="${escapeHtml(item.id)}">Edit</button><button type="button" class="is-danger" data-assessment-action="delete-chapter" data-id="${escapeHtml(item.id)}">Hapus</button></div></article>`).join("") : `<div class="assessment-empty">Belum ada bab untuk pilihan ini. Tekan “Tambah Bab” untuk mulai.</div>`}</div>
+    const plans = plansForSelection();
+    const entries = chapterEntries();
+    const available = state.classId && state.subjectId && validClassSubject();
+    const aiButton = `<button type="button" class="assessment-ai-button" data-assessment-action="generate-tp-cp">Buat TP/CP (AI)</button>`;
+    const manualButton = (style) => `<button type="button" class="${style}" data-assessment-action="add-chapter">+ Tambah Bab Manual</button>`;
+    const summary = plans.length ? `<article class="assessment-plan-summary">
+      <div class="assessment-plan-copy"><span class="assessment-book-icon">${bookIcon}</span><div><h2>Acuan TP/CP · ${new Set(savedPlanItems().map(({ identity }) => identity)).size} Bab Tersimpan · ${escapeHtml(state.academicYear)}</h2><p>Capaian Pembelajaran (CP) dan Tujuan Pembelajaran (TP) telah dibuat.</p></div></div>
+      <div class="assessment-plan-actions"><button type="button" class="assessment-outline-button" data-assessment-action="view-plan" aria-haspopup="dialog">Lihat / Edit TP/CP</button>${aiButton}</div>
+    </article>` : !entries.length ? `<article class="assessment-plan-empty"><span class="assessment-book-icon">${bookIcon}</span><h2>Belum Ada Acuan TP/CP</h2><p>Buat draf TP/CP otomatis dari buku Pustaka Digital atau upload PDF, atau langsung tambah bab secara manual.</p><div class="assessment-plan-actions">${aiButton}${manualButton("assessment-outline-button")}</div></article>` : `<article class="assessment-plan-summary"><div class="assessment-plan-copy"><span class="assessment-book-icon">${bookIcon}</span><div><h2>Belum Ada Acuan TP/CP</h2><p>Tambahkan CP dan TP sebagai acuan untuk kelas dan mapel ini.</p></div></div><div class="assessment-plan-actions">${aiButton}</div></article>`;
+    return `<section class="assessment-panel assessment-chapters-panel" role="tabpanel" aria-label="Bab &amp; TP/CP">
+      <div class="assessment-class-bar">${renderFilter()}<span class="assessment-year">Tahun Ajaran ${escapeHtml(state.academicYear)}</span></div>
+      ${available ? summary : '<p class="assessment-tip">Pilih kelas dan mata pelajaran yang memiliki penugasan untuk mulai menyusun TP/CP dan penilaian.</p>'}
+      ${available || entries.length ? `<section class="assessment-unified-list" aria-labelledby="assessmentChapterListTitle">
+        <header><div><h2 id="assessmentChapterListTitle">Daftar Bab &amp; Penilaian</h2><p>Kelola panduan mengajar dan penilaian per bab untuk diinput ke nilai rapor.</p></div>${available && (plans.length || entries.length) ? manualButton("assessment-link-button") : ""}</header>
+        ${semesterLabels.map((semester, index) => {
+          const chapters = entries.filter((entry) => entry.semester === semester);
+          return chapters.length ? `<section class="assessment-chapter-group"><h3>${semester} (${index ? "Genap" : "Ganjil"})</h3><div class="assessment-chapter-list">${chapters.map(renderChapterCard).join("")}</div></section>` : "";
+        }).join("")}
+        ${entries.length ? "" : "<p>Daftar bab akan muncul setelah Anda membuat TP/CP atau menambahkan bab manual.</p>"}
+      </section>` : ""}
     </section>`;
+  }
+
+  function renderChapterCard({ chapter, reference, order, title, tp }) {
+    const ready = Array.isArray(chapter?.stages) && chapter.stages.some((stage) => clean(stage.label));
+    const id = escapeHtml(chapter?.id || "");
+    return `<article class="assessment-chapter-card assessment-unified-card">
+      <div class="assessment-chapter-copy"><span class="assessment-chapter-order">${escapeHtml(order)}</span><div><h4>${escapeHtml(title)}</h4><p>${escapeHtml(tp || "TP belum diisi.")}</p></div></div>
+      <div class="assessment-chapter-actions"><span class="assessment-chapter-status${ready ? " is-ready" : ""}">${ready ? "✓ Siap dinilai" : "Belum disiapkan"}</span><div>
+        <button type="button" class="${ready ? "assessment-outline-button" : "assessment-primary-button"}" data-assessment-action="edit-chapter" data-id="${id}" data-source="${escapeHtml(reference?.key || "")}">${ready ? "Edit" : "Siapkan Penilaian"}</button>
+        ${ready ? `<button type="button" class="assessment-outline-button is-danger" data-assessment-action="delete-chapter" data-id="${id}">Hapus</button>` : ""}
+      </div></div>
+    </article>`;
+  }
+
+  function renderPlanGroups(items, scope, planId = "") {
+    const groups = { "Semester 1": [], "Semester 2": [] };
+    items.forEach((item, index) => groups[semesterForItem(item, scope, index)].push({ item, index }));
+    return Object.entries(groups).filter(([semester]) => scope === "2 Semester" || (scope || "").includes(semester)).map(([semester, entries]) => entries.length ? `<section class="tp-semester-group"><h4>${semester}</h4>${entries.map(({ item, index }) => `<article class="tp-item-card"><div class="tp-item-display"><h5>${escapeHtml(item.chapterTitle || `Bab ${index + 1}`)}</h5><p><strong>TP:</strong> ${escapeHtml(item.tp || "")}</p><p><strong>IKTP:</strong> ${escapeHtml(item.iktp || "")}</p></div><div class="tp-item-edit" hidden><label>Judul Bab<input data-plan-field="chapterTitle" data-index="${index}" value="${escapeHtml(item.chapterTitle || "")}"></label><label>TP<textarea data-plan-field="tp" data-index="${index}">${escapeHtml(item.tp || "")}</textarea></label><label>IKTP<textarea data-plan-field="iktp" data-index="${index}">${escapeHtml(item.iktp || "")}</textarea></label></div><div class="tp-item-actions">${planId ? "" : `<button type="button" class="master-secondary-button" data-tp-action="edit-item" data-index="${index}">Edit</button>`}<button type="button" class="master-secondary-button" data-tp-action="copy" data-index="${index}" ${planId ? `data-plan-id="${escapeHtml(planId)}"` : ""}>Salin</button></div></article>`).join("")}</section>` : "").join("");
   }
 
   function renderScorePanel() {
@@ -355,32 +442,65 @@ export async function initPenilaian(profile) {
   }
 
   function closeChapterEditor() {
+    if (state.chapterSaving) return;
+    state.editorSession += 1;
     editor.hidden = true;
     content.hidden = false;
     renderTabs();
     setNotice("");
   }
 
-  function openChapterEditor(chapter = null) {
-    if (!state.classId || !state.subjectId) return setNotice("Pilih kelas dan mapel terlebih dahulu.", true);
-    document.querySelector("#assessmentEditorTitle").textContent = chapter ? "Edit Bab" : "Tambah Bab";
-    document.querySelector("#assessmentChapterId").value = chapter?.id || "";
-    document.querySelector("#assessmentChapterClass").innerHTML = classOptions();
-    document.querySelector("#assessmentChapterSubject").innerHTML = subjectOptions();
-    document.querySelector("#assessmentChapterClass").value = chapter?.classId || state.classId;
-    document.querySelector("#assessmentChapterSubject").value = chapter?.subjectId || state.subjectId;
-    document.querySelector("#assessmentChapterOrder").value = chapter?.order || String(state.chapters.filter((item) => item.classId === state.classId && item.subjectId === state.subjectId).length + 1);
-    document.querySelector("#assessmentChapterTitle").value = chapter?.title || "";
-    document.querySelector("#assessmentChapterTp").value = chapter?.tpText || "";
+  function savedPlanItems(classId = state.classId, subjectId = state.subjectId) {
+    return plansForSelection(classId, subjectId).flatMap((plan) => (plan.items || []).map((item, index) => {
+      const semester = semesterForItem(item, plan.semesterScope, index);
+      const identity = `${semester}:${chapterTitleKey(item.chapterTitle) || index + 1}`;
+      return { plan, item, semester, identity, order: index + 1, key: `${plan.id}:${identity}` };
+    }));
+  }
+
+  function refreshEditorSources(classId, subjectId) {
+    const choices = savedPlanItems(classId, subjectId);
+    const select = document.querySelector("#assessmentChapterTitlePlan");
+    document.querySelector("#assessmentChapterSourceField").hidden = !choices.length;
+    select.innerHTML = `<option value="">Isi identitas secara manual</option>${choices.map(({ item, key, semester, order }) => `<option value="${escapeHtml(key)}">${escapeHtml(item.chapterTitle || `Bab ${order}`)} · ${semester}</option>`).join("")}`;
+    select.value = choices.some(({ key }) => key === state.editorSourceKey) ? state.editorSourceKey : "";
     const savedPlans = document.querySelector("#assessmentSavedPlan");
-    savedPlans.innerHTML = `<option value="">Pilih rencana ajar</option>${state.plans.filter((plan) => plan.subjectId === state.subjectId).map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.semesterScope)} · ${escapeHtml(plan.academicYear)} — ${escapeHtml(String(plan.cp || "").slice(0, 65))}</option>`).join("")}`;
-    const stages = stagesForChapter(chapter);
+    const plans = plansForSelection(classId, subjectId).filter((plan) => plan.items?.length);
+    savedPlans.closest(".tp-plan-quick").hidden = !plans.length;
+    savedPlans.innerHTML = `<option value="">Pilih rencana ajar</option>${plans.map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.semesterScope === "2 Semester" ? "Semua Semester" : plan.semesterScope)} · ${escapeHtml(plan.academicYear)} — ${escapeHtml(String(plan.cp || "").slice(0, 65))}</option>`).join("")}`;
+  }
+
+  function openChapterEditor(chapter = null, reference = null) {
+    if (!state.classId || !state.subjectId) return setNotice("Pilih kelas dan mapel terlebih dahulu.", true);
+    state.editorSession += 1;
+    state.editorSourceKey = reference?.key || chapter?.planItemKey || "";
+    const heading = document.querySelector("#assessmentEditorTitle");
+    heading.textContent = chapter?.stages?.length ? "Edit Panduan & Penilaian" : reference || chapter ? "Siapkan Penilaian" : "Tambah Bab Manual";
+    document.querySelector("#assessmentChapterId").value = chapter?.id || "";
+    const classSelect = document.querySelector("#assessmentChapterClass");
+    const subjectSelect = document.querySelector("#assessmentChapterSubject");
+    classSelect.innerHTML = classOptions();
+    classSelect.value = chapter?.classId || state.classId;
+    subjectSelect.innerHTML = subjectOptions(classSelect.value);
+    subjectSelect.value = chapter?.subjectId || state.subjectId;
+    classSelect.disabled = subjectSelect.disabled = Boolean(chapter || reference);
+    document.querySelector("#assessmentChapterSemester").value = reference?.semester || semesterLabels[(semesterNumber(chapter?.semester) || semesterNumber(state.semester) || 1) - 1];
+    const usedOrders = chapterEntries().map(({ order }) => Number(order) || 0);
+    const order = chapter?.order || reference?.order || Math.max(0, ...usedOrders) + 1;
+    document.querySelector("#assessmentChapterOrder").value = order;
+    document.querySelector("#assessmentChapterTitle").value = chapter?.title || reference?.item.chapterTitle || (reference ? `Bab ${order}` : "");
+    const legacyCombinedTp = reference && [reference.item.tp, reference.item.iktp].filter(Boolean).join("\n");
+    document.querySelector("#assessmentChapterTp").value = chapter?.tpText && chapter.tpText !== legacyCombinedTp ? chapter.tpText : reference?.item.tp || chapter?.tpText || "";
+    document.querySelector("#assessmentChapterIktp").value = chapter?.iktpText ?? reference?.item.iktp ?? "";
+    refreshEditorSources(classSelect.value, subjectSelect.value);
+    const stages = chapter ? stagesForChapter(chapter) : [];
+    setBusy(editor.querySelector('[data-assessment-action="generate-stages"]'), false);
     renderStageEditorRows(stages);
     state.dialogStageBaseline = readStageEditorRows();
     editor.hidden = false;
     content.hidden = true;
     setNotice("");
-    document.querySelector("#assessmentChapterClass").focus();
+    document.querySelector("#assessmentChapterTitle").focus();
   }
 
   async function loadData() {
@@ -439,92 +559,247 @@ export async function initPenilaian(profile) {
   }
 
   const generator = document.querySelector("#tpGeneratorModal");
+  const drawer = document.querySelector("#assessmentPlanDrawer");
   const generatorStatus = document.querySelector("#tpGeneratorStatus");
   const generatorResult = document.querySelector("#tpGeneratorResult");
   const sourceSelect = document.querySelector("#tpSource");
+  const bookSearch = document.querySelector("#tpBookSearch");
+  const bookOptions = document.querySelector("#tpBookOptions");
+  const confirmModal = document.querySelector("#tpConfirmModal");
+  const toast = document.querySelector("#tpToast");
   const classNameForPlan = () => state.classes.find((item) => item.id === state.classId)?.name || "";
   const subjectNameForPlan = () => state.subjects.find((item) => item.id === state.subjectId)?.name || "";
+  const validClassSubject = (classId = state.classId, subjectId = state.subjectId) => state.assignments.some((item) => item.classId === classId && item.subjectId === subjectId && (item.status || "Aktif") === "Aktif");
+  const classSubjectWarning = () => `Mapel ${subjectNameForPlan()} tidak ada di kelas ${classNameForPlan()}. Pilih kelas dan mapel yang sesuai.`;
+  const notify = (message, isError = false) => { toast.classList.remove("is-error"); toast.textContent = message; toast.hidden = false; if (isError) { void toast.offsetWidth; toast.classList.add("is-error"); } window.clearTimeout(notify.timer); notify.timer = window.setTimeout(() => { toast.hidden = true; }, 3600); };
+  const ask = (title, message, accept = "Lanjutkan") => new Promise((resolve) => {
+    document.querySelector("#tpConfirmTitle").textContent = title;
+    document.querySelector("#tpConfirmMessage").textContent = message;
+    confirmModal.querySelector('[data-confirm-action="accept"]').textContent = accept;
+    confirmModal.hidden = false;
+    const finish = (value) => { confirmModal.hidden = true; confirmModal.removeEventListener("click", click); resolve(value); };
+    const click = (event) => { if (event.target === confirmModal || event.target.closest('[data-confirm-action="cancel"]')) finish(false); else if (event.target.closest('[data-confirm-action="accept"]')) finish(true); };
+    confirmModal.addEventListener("click", click);
+    confirmModal.querySelector('[data-confirm-action="accept"]').focus();
+  });
+  function drawPlanDrawer() {
+    const plans = plansForSelection();
+    const plan = plans.find((item) => item.id === state.drawerPlanId) || plans[0];
+    if (!plan) return;
+    state.drawerPlanId = plan.id;
+    document.querySelector("#assessmentPlanDrawerTitle").textContent = `Acuan TP/CP · ${classNameForPlan()} ${subjectNameForPlan()}`;
+    document.querySelector("#assessmentPlanDrawerYear").textContent = `Tahun Ajaran ${state.academicYear}`;
+    document.querySelector("#assessmentPlanDrawerBody").innerHTML = `${plans.length > 1 ? `<label class="assessment-drawer-select">Pilih acuan<select data-drawer-plan>${plans.map((item, index) => `<option value="${escapeHtml(item.id)}"${selectedOption(item.id, plan.id)}>${escapeHtml(item.semesterScope === "2 Semester" ? "Semua Semester" : item.semesterScope)} · Acuan ${index + 1}</option>`).join("")}</select></label>` : ""}
+      <section class="assessment-drawer-cp"><h3>Capaian Pembelajaran (CP)</h3><p>${escapeHtml(plan.cp || "Belum diisi.")}</p></section>
+      ${renderPlanGroups(plan.items || [], plan.semesterScope, plan.id)}`;
+  }
+  drawer.addEventListener("change", (event) => {
+    if (event.target.matches("[data-drawer-plan]")) { state.drawerPlanId = event.target.value; drawPlanDrawer(); }
+  });
+  drawer.addEventListener("click", async (event) => {
+    const copy = event.target.closest('[data-tp-action="copy"]');
+    if (copy) {
+      const plan = state.plans.find((item) => item.id === copy.dataset.planId);
+      const item = plan?.items?.[Number(copy.dataset.index)];
+      if (!item) return;
+      try { await navigator.clipboard.writeText([item.chapterTitle, item.tp, item.iktp].filter(Boolean).join("\n")); notify("Judul bab, TP, dan IKTP berhasil disalin."); }
+      catch { notify("Clipboard tidak tersedia pada browser ini.", true); }
+      return;
+    }
+    const action = event.target.closest("[data-drawer-action]")?.dataset.drawerAction;
+    if (action === "close" || event.target === drawer) { drawer.close(); return; }
+    if (action === "edit" || action === "regenerate") {
+      const plan = plansForSelection().find((item) => item.id === state.drawerPlanId);
+      if (!plan) return;
+      drawer.close();
+      if (openGenerator(plan) && action === "regenerate") {
+        generatorStatus.textContent = "Memulai penyusunan ulang TP/CP…";
+        generator.querySelector('[data-tp-action="regenerate"]').click();
+      }
+    }
+  });
+  const setBusy = (button, busy, label = "Memproses…") => {
+    if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent.trim();
+    button.disabled = busy;
+    button.classList.toggle("is-loading", busy);
+    button.textContent = busy ? label : button.dataset.idleLabel;
+  };
+  const updatePlanField = (field, index, value) => {
+    if (!state.generatedPlan) return;
+    if (field === "cp") state.generatedPlan.cp = value;
+    else if (state.generatedPlan.items[index]) state.generatedPlan.items[index][field] = value;
+  };
   const showGeneratedPlan = (plan) => {
-    state.generatedPlan = plan;
-    generatorResult.innerHTML = `<section class="tp-result"><h3>CP</h3><p>${escapeHtml(plan.cp || "")}</p><h3>TP per Bab</h3>${(plan.items || []).map((item, index) => `<article><h4>${escapeHtml(item.chapterTitle || `Bab ${index + 1}`)}</h4><p><strong>TP:</strong> ${escapeHtml(item.tp || "")}</p><p><strong>IKTP:</strong> ${escapeHtml(item.iktp || "")}</p><button type="button" class="master-secondary-button" data-tp-action="copy" data-index="${index}">Salin</button></article>`).join("")}</section>`;
+    state.generatedPlan = structuredClone(plan);
+    generatorResult.innerHTML = `<section class="tp-result"><h3>Capaian Pembelajaran (CP) <button type="button" class="master-secondary-button" data-tp-action="edit-cp">Edit</button></h3><p class="tp-cp-display">${escapeHtml(plan.cp || "")}</p><textarea class="tp-cp-editor" data-plan-field="cp" hidden>${escapeHtml(plan.cp || "")}</textarea><h3>Tujuan Pembelajaran (TP) &amp; IKTP</h3>${renderPlanGroups(plan.items || [], plan.semesterScope)}</section>`;
     generator.querySelectorAll('[data-tp-action="download"], [data-tp-action="save"], [data-tp-action="submit-pending"]').forEach((button) => { button.hidden = false; });
     generator.querySelector('[data-tp-action="submit"]').hidden = true;
+    generator.querySelector('[data-tp-action="regenerate"]').hidden = false;
   };
-  const openGenerator = () => {
-    if (!state.classId || !state.subjectId) return;
+  function positionBookOptions() {
+    if (bookOptions.hidden) return;
+    const anchor = bookSearch.getBoundingClientRect();
+    const modal = generator.querySelector(".tp-generator-dialog").getBoundingClientRect();
+    const lowerBound = Math.min(window.innerHeight - 12, modal.bottom - 12);
+    const upperBound = Math.max(12, modal.top + 12);
+    const below = lowerBound - anchor.bottom;
+    const above = anchor.top - upperBound;
+    const openUp = below < 180 && above > below;
+    bookOptions.style.left = `${anchor.left}px`;
+    bookOptions.style.width = `${anchor.width}px`;
+    bookOptions.style.maxHeight = `${Math.max(120, Math.min(280, openUp ? above - 8 : below - 8))}px`;
+    bookOptions.style.top = openUp ? "auto" : `${anchor.bottom + 4}px`;
+    bookOptions.style.bottom = openUp ? `${window.innerHeight - anchor.top + 4}px` : "auto";
+  }
+  function renderBookOptions() {
+    const query = bookSearch.value.trim().toLocaleLowerCase("id");
+    const books = state.books.filter((book) => [book.title, book.grade, book.subject, book.bookType, book.category].some((value) => String(value || "").toLocaleLowerCase("id").includes(query)));
+    bookOptions.innerHTML = books.length ? books.map((book) => `<button type="button" role="option" aria-selected="${book.id === state.selectedBookId}" data-book-id="${escapeHtml(book.id)}"><strong>${escapeHtml(book.title || "Tanpa Judul")}</strong><small>${escapeHtml([book.grade, book.subject, book.bookType || book.category].filter(Boolean).join(" · "))}</small></button>`).join("") : `<p class="tp-book-empty">Buku tidak ditemukan.</p>`;
+    bookOptions.hidden = false;
+    positionBookOptions();
+  }
+  const openGenerator = (plan = null) => {
+    if (!state.classId || !state.subjectId) { notify("Pilih kelas dan mapel terlebih dahulu.", true); return false; }
+    if (!validClassSubject()) { notify(classSubjectWarning(), true); return false; }
+    state.editingPlanId = plan?.id || "";
+    state.selectedBookId = "";
+    document.querySelector("#tpGeneratorTitle").textContent = plan ? "Edit TP/CP" : "Buat TP/CP (AI)";
     document.querySelector("#tpGeneratorIdentity").value = `${classNameForPlan()} · ${subjectNameForPlan()}`;
     document.querySelector("#tpGeneratorContext").textContent = `Tahun ajaran ${state.academicYear}`;
-    const bookSelect = document.querySelector("#tpBook");
-    bookSelect.innerHTML = state.books.map((book) => `<option value="${escapeHtml(book.id)}">${escapeHtml(book.title || "Tanpa Judul")}</option>`).join("") || '<option value="">Belum ada buku di Pustaka Digital</option>';
-    generatorResult.innerHTML = ""; generatorStatus.textContent = ""; state.generatedPlan = null;
+    document.querySelector("#tpSemester").value = plan?.semesterScope || "2 Semester";
+    document.querySelector("#tpExtraPrompt").value = plan?.notes || "";
+    bookSearch.value = ""; document.querySelector("#tpBook").value = "";
+    generatorResult.innerHTML = ""; generatorStatus.textContent = ""; generatorStatus.classList.remove("is-error"); state.generatedPlan = null;
     generator.querySelectorAll('[data-tp-action="download"], [data-tp-action="save"], [data-tp-action="submit-pending"]').forEach((button) => { button.hidden = true; });
-    generator.hidden = false; document.querySelector("#tpSource").dispatchEvent(new Event("change"));
-    generator.querySelector('[data-tp-action="submit"]').hidden = false;
-    generator.querySelector('[data-tp-action="submit-pending"]').hidden = true;
-    document.querySelector("#tpGeneratorTitle").focus?.();
+    generator.querySelector('[data-tp-action="regenerate"]').hidden = true;
+    generator.hidden = false; sourceSelect.value = plan?.sourceType || "none";
+    document.querySelector("#tpBookWrap").hidden = sourceSelect.value !== "library";
+    document.querySelector("#tpPdfWrap").hidden = sourceSelect.value !== "upload_pdf";
+    document.querySelector("#tpNoBookWarning").hidden = sourceSelect.value !== "none";
+    if (plan) showGeneratedPlan(plan);
+    else generator.querySelector('[data-tp-action="submit"]').hidden = false;
+    return true;
   };
   sourceSelect.addEventListener("change", () => {
     document.querySelector("#tpBookWrap").hidden = sourceSelect.value !== "library";
     document.querySelector("#tpPdfWrap").hidden = sourceSelect.value !== "upload_pdf";
+    document.querySelector("#tpNoBookWarning").hidden = sourceSelect.value !== "none";
     document.querySelector("#tpPdfStatus").textContent = "";
   });
+  bookSearch.addEventListener("input", renderBookOptions);
+  bookSearch.addEventListener("focus", renderBookOptions);
+  bookOptions.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-book-id]"); if (!option) return;
+    const book = state.books.find((item) => item.id === option.dataset.bookId); if (!book) return;
+    state.selectedBookId = book.id; document.querySelector("#tpBook").value = book.id; bookSearch.value = `${book.title || "Tanpa Judul"} · ${[book.grade, book.subject, book.bookType || book.category].filter(Boolean).join(" · ")}`; bookOptions.hidden = true;
+  });
+  window.addEventListener("resize", positionBookOptions);
+  generator.querySelector(".tp-generator-body").addEventListener("scroll", positionBookOptions, { passive: true });
+  document.addEventListener("click", (event) => { if (!event.target.closest("#tpBookWrap")) bookOptions.hidden = true; });
   async function extractPdfText(file) {
     const pdfjs = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
     const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
     let text = "";
-    for (let pageNo = 1; pageNo <= pdf.numPages && text.length < 45000; pageNo += 1) {
-      const page = await pdf.getPage(pageNo);
-      const content = await page.getTextContent();
-      text += `${content.items.map((item) => item.str || "").join(" ")}\n`;
-    }
+    for (let pageNo = 1; pageNo <= pdf.numPages && text.length < 45000; pageNo += 1) { const page = await pdf.getPage(pageNo); const content = await page.getTextContent(); text += `${content.items.map((item) => item.str || "").join(" ")}\n`; }
     return text.slice(0, 45000);
   }
   async function downloadPlanDocx(plan) {
-    const { Document, Packer, Paragraph, HeadingLevel } = await import("https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm");
-    const children = [new Paragraph({ text: "Capaian Pembelajaran (CP)", heading: HeadingLevel.HEADING_1 }), new Paragraph(plan.cp || "")];
-    (plan.items || []).forEach((item) => children.push(new Paragraph({ text: item.chapterTitle || "Bab", heading: HeadingLevel.HEADING_2 }), new Paragraph(`TP: ${item.tp || ""}`), new Paragraph(`IKTP: ${item.iktp || ""}`)));
-    const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
-    downloadAssessmentBlob(blob, `TP-CP-${String(plan.className || "kelas").replace(/\W+/g, "-")}.docx`);
+    const { Document, Packer, Paragraph, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, AlignmentType, ShadingType } = await import("https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm");
+    const borders = Object.fromEntries(["top", "bottom", "left", "right", "insideHorizontal", "insideVertical"].map((key) => [key, { style: BorderStyle.SINGLE, size: 4, color: "B8C5D4" }]));
+    const cell = (text, header = false) => new TableCell({ children: [new Paragraph({ text: String(text || ""), spacing: { before: 60, after: 60 }, alignment: header ? AlignmentType.CENTER : AlignmentType.LEFT })], margins: { top: 120, bottom: 120, left: 130, right: 130 }, shading: header ? { type: ShadingType.CLEAR, fill: "EAF0F6" } : undefined });
+    const rows = [new TableRow({ tableHeader: true, children: [cell("No", true), cell("Bab / Materi", true), cell("Tujuan Pembelajaran (TP)", true), cell("IKTP", true)] })];
+    for (const semester of ["Semester 1", "Semester 2"]) {
+      const entries = (plan.items || []).map((item, index) => ({ item, index })).filter(({ item, index }) => semesterForItem(item, plan.semesterScope, index) === semester);
+      if (!entries.length || (plan.semesterScope !== "2 Semester" && plan.semesterScope !== semester)) continue;
+      rows.push(new TableRow({ children: [new TableCell({ columnSpan: 4, children: [new Paragraph({ text: semester, heading: HeadingLevel.HEADING_2 })], shading: { type: ShadingType.CLEAR, fill: "F2F5F8" } })] }));
+      entries.forEach(({ item, index }) => rows.push(new TableRow({ children: [cell(String(index + 1)), cell(item.chapterTitle), cell(item.tp), cell(item.iktp)] })));
+    }
+    const table = new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE }, borders });
+    const children = [new Paragraph({ text: "PERANGKAT AJAR", heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: { after: 80 } }), new Paragraph({ text: "CAPAIAN PEMBELAJARAN & TUJUAN PEMBELAJARAN", alignment: AlignmentType.CENTER, spacing: { after: 240 } }), new Paragraph({ text: `Kelas: ${plan.className}     Mata Pelajaran: ${plan.subjectName}`, spacing: { after: 80 } }), new Paragraph({ text: `Cakupan: ${plan.semesterScope}     Tahun Ajaran: ${plan.academicYear}`, spacing: { after: 240 } }), new Paragraph({ text: "A. Capaian Pembelajaran (CP)", heading: HeadingLevel.HEADING_1, spacing: { before: 180, after: 100 } }), new Paragraph({ text: plan.cp || "", spacing: { after: 240 } }), new Paragraph({ text: "B. Tujuan Pembelajaran (TP) & IKTP", heading: HeadingLevel.HEADING_1, spacing: { before: 160, after: 120 } }), table];
+    const blob = await Packer.toBlob(new Document({ styles: { default: { document: { run: { size: 24, font: "Arial" }, paragraph: { spacing: { line: 300 } } } } }, sections: [{ properties: { page: { margin: { top: 900, right: 850, bottom: 900, left: 850 } } }, children }] }));
+    const sanitize = (value) => String(value || "").trim().replace(/\s+/g, "_").replace(/[^\p{L}\p{N}_-]/gu, "");
+    downloadAssessmentBlob(blob, `TP-CP-${sanitize(plan.subjectName)}-${sanitize(plan.className)}-${sanitize(plan.semesterScope)}.docx`);
   }
+  generator.addEventListener("input", (event) => { const field = event.target.closest("[data-plan-field]"); if (field) updatePlanField(field.dataset.planField, Number(field.dataset.index), field.value); });
   generator.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-tp-action]"); if (!button) return;
     const action = button.dataset.tpAction;
+    if (state.generatorBusy) return;
+    if (action === "edit-cp") { const display = generator.querySelector(".tp-cp-display"); const input = generator.querySelector(".tp-cp-editor"); display.hidden = !display.hidden; input.hidden = !input.hidden; display.textContent = state.generatedPlan.cp; button.textContent = input.hidden ? "Edit" : "Selesai"; if (!input.hidden) input.focus(); return; }
+    if (action === "edit-item") { const card = button.closest(".tp-item-card"); const display = card.querySelector(".tp-item-display"); const editorFields = card.querySelector(".tp-item-edit"); display.hidden = !display.hidden; editorFields.hidden = !editorFields.hidden; if (editorFields.hidden) { const item = state.generatedPlan.items[Number(button.dataset.index)]; display.innerHTML = `<h5>${escapeHtml(item.chapterTitle || "")}</h5><p><strong>TP:</strong> ${escapeHtml(item.tp || "")}</p><p><strong>IKTP:</strong> ${escapeHtml(item.iktp || "")}</p>`; } button.textContent = editorFields.hidden ? "Edit" : "Selesai"; return; }
+    if (action === "close") { if (await ask("Tutup generator?", "Hasil yang belum disimpan akan hilang.", "Tutup")) generator.hidden = true; return; }
+    if (action === "copy") {
+      const sourcePlan = button.dataset.planId ? state.plans.find((item) => item.id === button.dataset.planId) : state.generatedPlan;
+      const item = sourcePlan?.items?.[Number(button.dataset.index)]; if (!item) return;
+      const oldText = button.textContent; setBusy(button, true, "Menyalin…");
+      try { await navigator.clipboard.writeText([item.chapterTitle, item.tp, item.iktp].filter(Boolean).join("\n")); notify("Judul bab, TP, dan IKTP berhasil disalin."); } catch { notify("Clipboard tidak tersedia pada browser ini.", true); }
+      finally { button.textContent = oldText; button.disabled = false; button.classList.remove("is-loading"); } return;
+    }
+    if ((action === "submit" || action === "regenerate") && !validClassSubject()) { notify(classSubjectWarning(), true); return; }
+    if (["download", "save", "submit-pending"].includes(action)) {
+      const title = action === "download" ? "Unduh dokumen?" : action === "save" ? "Simpan TP/CP?" : "Ajukan ke Pustaka Digital?";
+      const message = action === "download" ? "Unduh dokumen DOCX ke perangkat tanpa menyimpan ke aplikasi WONG MIT?" : action === "save" ? "Rencana TP/CP ini akan disimpan ke perangkat ajar Anda saja (tanpa diajukan ke daftar Pustaka Digital). Lanjutkan?" : "Simpan dan ajukan rencana ini untuk ditinjau Admin/Kepala Sekolah?";
+      if (!await ask(title, message, action === "download" ? "Unduh" : "Simpan")) return;
+    }
+    state.generatorBusy = true;
+    setBusy(button, true, action === "submit" || action === "regenerate" ? "Menghasilkan…" : action === "download" ? "Menyusun DOCX…" : "Menyimpan…");
     try {
-      if (action === "close") { if (!confirm("Batalkan dan tutup generator? Hasil yang belum disimpan akan hilang.")) return; generator.hidden = true; return; }
-      if (action === "copy") { const item = state.generatedPlan?.items?.[Number(button.dataset.index)]; if (!item || !confirm(`Salin TP bab “${item.chapterTitle}” ke clipboard?`)) return; await navigator.clipboard.writeText([item.tp, item.iktp].filter(Boolean).join("\n")); alert("TP dan IKTP berhasil disalin."); return; }
-      if (action === "submit") {
-        const sourceType = sourceSelect.value; let extractedText = ""; let sourceTitle = "";
-        if (sourceType === "library") { const book = state.books.find((item) => item.id === document.querySelector("#tpBook").value); if (!book) throw new Error("Pilih buku dari Pustaka Digital."); sourceTitle = book.title || ""; extractedText = [book.title, book.subject, book.grade].filter(Boolean).join(" · "); }
+    if (action === "submit" || action === "regenerate") {
+        const sourceType = sourceSelect.value; let extractedText = ""; let sourceTitle = ""; let driveFileId = "";
+        if (sourceType === "library") {
+          const book = state.books.find((item) => item.id === document.querySelector("#tpBook").value);
+          if (!book) throw new Error("Pilih buku dari Pustaka Digital.");
+          sourceTitle = book.title || "";
+          extractedText = [book.title, book.grade, book.subject, book.bookType || book.category].filter(Boolean).join(" · ");
+          driveFileId = clean(book.driveFileId) || (String(book.driveUrl || "").match(/\/d\/([\w-]+)/)?.[1]) || (String(book.driveUrl || "").match(/[?&]id=([\w-]+)/)?.[1]) || "";
+        }
         if (sourceType === "upload_pdf") { const file = document.querySelector("#tpPdf").files[0]; if (!file || (!file.type.includes("pdf") && !file.name.toLowerCase().endsWith(".pdf"))) throw new Error("Pilih file PDF yang valid."); document.querySelector("#tpPdfStatus").textContent = "Mengekstrak teks PDF di browser…"; extractedText = await extractPdfText(file); sourceTitle = file.name; if (!extractedText.trim()) throw new Error("Teks PDF tidak dapat diekstrak."); document.querySelector("#tpPdfStatus").textContent = `${extractedText.length.toLocaleString("id-ID")} karakter diekstrak di browser.`; }
-        generatorStatus.textContent = "Menghasilkan TP dan CP…"; button.disabled = true;
-        const payload = { action: "generate_tp_cp", className: classNameForPlan(), subjectName: subjectNameForPlan(), semesterScope: document.querySelector("#tpSemester").value, sourceType, sourceTitle, extractedText, extraPrompt: document.querySelector("#tpExtraPrompt").value.trim() };
+        generatorStatus.textContent = "Menghasilkan TP dan CP…";
+        const payload = { action: "generate_tp_cp", className: classNameForPlan(), subjectName: subjectNameForPlan(), semesterScope: document.querySelector("#tpSemester").value, sourceType, sourceTitle, driveFileId, extractedText, extraPrompt: document.querySelector("#tpExtraPrompt").value.trim() };
         const response = await fetch(AI_ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
         if (!response.ok) throw new Error("Layanan AI belum dapat dihubungi."); const result = await response.json();
         if (result.ok === false || !result.cp || !Array.isArray(result.items)) throw new Error(result.message || "Format hasil AI tidak lengkap (CP dan items diperlukan).");
-        showGeneratedPlan({ ...payload, cp: result.cp, items: result.items }); generatorStatus.textContent = "Hasil siap ditinjau. Pilih aksi penyimpanan atau unduh.";
-      }
-      if (action === "download") { if (!confirm("Unduh hasil TP/CP sebagai DOCX tanpa menyimpan ke Firestore?")) return; await downloadPlanDocx(state.generatedPlan); alert("Dokumen DOCX sudah diunduh."); }
-      if (action === "save" || action === "submit-pending") {
-        const pending = action === "submit-pending"; if (!confirm(pending ? "Simpan rencana dan ajukan ke Pustaka Digital untuk ditinjau Admin/Kepala Sekolah?" : "Simpan hasil TP/CP ke daftar rencana mengajar tersimpan?")) return;
-        const plan = state.generatedPlan; if (!plan) return; const data = { teacherId: profile.teacherId || userUid, className: plan.className, subjectId: state.subjectId, subjectName: plan.subjectName, semesterScope: plan.semesterScope, academicYear: state.academicYear, cp: plan.cp, items: plan.items, notes: plan.extraPrompt || "", sourceType: plan.sourceType, sourceTitle: plan.sourceTitle || "", libraryStatus: pending ? "pending" : "none", createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-        const ref = await addDoc(collection(db, "teachingPlans"), data); state.plans.unshift({ id: ref.id, ...data }); generator.hidden = true; renderTabs(); setNotice(pending ? "TP/CP tersimpan dan diajukan ke Pustaka Digital." : "TP/CP tersimpan sebagai acuan mengajar.");
+        showGeneratedPlan({ ...payload, cp: result.cp, items: result.items }); generatorStatus.textContent = "Hasil siap ditinjau dan diedit.";
+      } else if (action === "download") { await downloadPlanDocx(state.generatedPlan); notify("Dokumen DOCX berhasil diunduh."); }
+      else if (action === "save" || action === "submit-pending") {
+        const plan = state.generatedPlan; if (!plan) throw new Error("Hasil TP/CP belum tersedia.");
+        const data = { teacherId: profile.teacherId || userUid, createdByUid: profile.uid || userUid, className: plan.className, subjectId: state.subjectId, subjectName: plan.subjectName, semesterScope: plan.semesterScope, academicYear: state.academicYear, cp: plan.cp, items: plan.items, notes: plan.extraPrompt || "", sourceType: plan.sourceType || "none", sourceTitle: plan.sourceTitle || "", libraryStatus: action === "submit-pending" ? "pending" : (state.plans.find((item) => item.id === state.editingPlanId)?.libraryStatus || "none"), updatedAt: serverTimestamp() };
+        if (state.editingPlanId) { await updateDoc(doc(db, "teachingPlans", state.editingPlanId), data); state.plans = state.plans.map((item) => item.id === state.editingPlanId ? { ...item, ...data } : item); }
+        else { data.createdAt = serverTimestamp(); const ref = await addDoc(collection(db, "teachingPlans"), data); state.plans.unshift({ id: ref.id, ...data }); }
+        generator.hidden = true; renderTabs(); notify(action === "submit-pending" ? "TP/CP tersimpan dan diajukan ke Pustaka Digital." : "TP/CP berhasil disimpan.");
       }
     } catch (error) { generatorStatus.textContent = error.message || "Aksi belum berhasil."; generatorStatus.classList.add("is-error"); }
-    finally { button.disabled = false; }
+    finally { state.generatorBusy = false; setBusy(button, false); }
   });
 
   content.addEventListener("click", async (event) => {
+    const savedCopy = event.target.closest('[data-tp-action="copy"][data-plan-id]');
+    if (savedCopy) {
+      const plan = state.plans.find((item) => item.id === savedCopy.dataset.planId);
+      const item = plan?.items?.[Number(savedCopy.dataset.index)];
+      if (item) {
+        setBusy(savedCopy, true, "Menyalin…");
+        try { await navigator.clipboard.writeText([item.chapterTitle, item.tp, item.iktp].filter(Boolean).join("\n")); notify("Judul bab, TP, dan IKTP berhasil disalin."); }
+        catch { notify("Clipboard tidak tersedia pada browser ini.", true); }
+        finally { setBusy(savedCopy, false); }
+      }
+      return;
+    }
     const tab = event.target.closest("[data-assessment-tab]");
     if (tab) { state.tab = tab.dataset.assessmentTab; state.homeworkEditorOpen = false; renderTabs(); return; }
     const actionButton = event.target.closest("[data-assessment-action]");
     if (!actionButton) return;
     const action = actionButton.dataset.assessmentAction;
     try {
-      if (action === "add-chapter") openChapterEditor();
+      if (action === "add-chapter") { if (!validClassSubject()) { notify(classSubjectWarning(), true); return; } openChapterEditor(); }
       if (action === "generate-tp-cp") openGenerator();
-      if (action === "use-plan") { const plan = state.plans.find((item) => item.id === actionButton.dataset.id); if (plan && confirm("Tampilkan TP/CP tersimpan untuk ditinjau?")) { openGenerator(); showGeneratedPlan(plan); generatorStatus.textContent = "Rencana tersimpan sebagai acuan mengajar."; } }
-      if (action === "edit-chapter") openChapterEditor(state.chapters.find((item) => item.id === actionButton.dataset.id));
+      if (action === "view-plan") { state.drawerPlanId = ""; drawPlanDrawer(); if (state.drawerPlanId) drawer.showModal(); }
+      if (action === "edit-chapter") {
+        const chapter = state.chapters.find((item) => item.id === actionButton.dataset.id) || null;
+        const reference = savedPlanItems().find((item) => item.key === actionButton.dataset.source) || null;
+        if (chapter || reference) openChapterEditor(chapter, reference);
+      }
       if (action === "toggle-homework") {
         const homeworks = state.homeworks.filter((item) => item.classId === state.classId
           && item.subjectId === state.subjectId
@@ -623,21 +898,28 @@ export async function initPenilaian(profile) {
   const chapterForm = document.querySelector("#assessmentChapterForm");
   chapterForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (state.chapterSaving) return;
     const chapterId = document.querySelector("#assessmentChapterId").value;
     const stages = readStageEditorRows();
     const payload = {
       classId: document.querySelector("#assessmentChapterClass").value,
       subjectId: document.querySelector("#assessmentChapterSubject").value,
       academicYear: state.academicYear,
-      semester: state.semester,
+      semester: document.querySelector("#assessmentChapterSemester").value,
       order: document.querySelector("#assessmentChapterOrder").value.trim(),
       title: document.querySelector("#assessmentChapterTitle").value.trim(),
       tpText: document.querySelector("#assessmentChapterTp").value.trim(),
+      iktpText: document.querySelector("#assessmentChapterIktp").value.trim(),
+      planItemKey: state.editorSourceKey,
       stages,
       updatedAt: serverTimestamp()
     };
-    if (!payload.classId || !payload.subjectId || !payload.order || !payload.title || !payload.tpText || !stages.length || stages.some((stage) => !stage.label)) return setNotice("Lengkapi nama bab, satu kalimat TP Global, dan label setiap tahapan.", true);
+    if (!payload.classId || !payload.subjectId || !payload.order || !payload.title || !payload.tpText || !stages.length || stages.some((stage) => !stage.label)) return setNotice("Lengkapi identitas bab, TP Global, dan sedikitnya satu tahapan dengan label.", true);
     if (new Set(stages.map((stage) => stage.id)).size !== stages.length) return setNotice("Setiap tahapan harus memiliki identitas berbeda. Hapus lalu tambahkan kembali tahapan yang sama.", true);
+    if (!validClassSubject(payload.classId, payload.subjectId)) return setNotice("Kelas dan mapel tidak memiliki penugasan aktif.", true);
+    const saveButton = chapterForm.querySelector('[type="submit"]');
+    state.chapterSaving = true;
+    saveButton.disabled = true;
     try {
       if (chapterId) {
         await updateDoc(doc(db, "assessmentChapters", chapterId), payload);
@@ -654,6 +936,7 @@ export async function initPenilaian(profile) {
       state.subjectId = payload.subjectId;
       editor.hidden = true; content.hidden = false; state.homeworkEditorOpen = false; renderTabs(); setNotice("Bab berhasil disimpan.");
     } catch (error) { setNotice(error.message || "Bab belum berhasil disimpan.", true); }
+    finally { state.chapterSaving = false; saveButton.disabled = false; }
   });
 
   content.addEventListener("submit", async (event) => {
@@ -722,8 +1005,9 @@ export async function initPenilaian(profile) {
       const plan = state.plans.find((item) => item.id === document.querySelector("#assessmentSavedPlan").value);
       const firstItem = plan?.items?.[0];
       if (!firstItem) return setNotice("Pilih rencana tersimpan yang memiliki daftar TP.", true);
-      if (confirm(`Gunakan TP dari bab “${firstItem.chapterTitle || "Bab pertama"}” pada kolom Tujuan Pembelajaran Global?`)) {
-        document.querySelector("#assessmentChapterTp").value = [firstItem.tp, firstItem.iktp].filter(Boolean).join("\n");
+      if (await ask("Gunakan TP tersimpan?", `Gunakan TP dari bab “${firstItem.chapterTitle || "Bab pertama"}” pada kolom Tujuan Pembelajaran Global?`, "Gunakan")) {
+        document.querySelector("#assessmentChapterTp").value = firstItem.tp || "";
+        document.querySelector("#assessmentChapterIktp").value = firstItem.iktp || "";
       }
     }
     if (action === "add-stage") {
@@ -740,43 +1024,68 @@ export async function initPenilaian(profile) {
       const chapterTitle = document.querySelector("#assessmentChapterTitle").value.trim();
       const tpGlobal = document.querySelector("#assessmentChapterTp").value.trim();
       if (!chapterTitle || !tpGlobal) {
-        setNotice("Isi Nama Bab dan TP Global terlebih dahulu.", true);
+        setNotice("Isi Judul Bab dan TP Global terlebih dahulu.", true);
         document.querySelector(!chapterTitle ? "#assessmentChapterTitle" : "#assessmentChapterTp").focus();
         return;
       }
       const context = {
+        action: "generate_stages",
+        classId,
+        subjectId,
         className: state.classes.find((item) => item.id === classId)?.name || "",
         subjectName: state.subjects.find((item) => item.id === subjectId)?.name || "",
         chapterTitle,
-        tpGlobal
+        tpGlobal,
+        iktp: document.querySelector("#assessmentChapterIktp").value.trim()
       };
       const currentStages = readStageEditorRows();
       const teacherChangedStages = JSON.stringify(currentStages) !== JSON.stringify(state.dialogStageBaseline);
       const button = editor.querySelector('[data-assessment-action="generate-stages"]');
+      const session = state.editorSession;
       button.disabled = true;
       button.textContent = "Menyusun...";
       setNotice("Menyusun tahapan dengan AI...");
       try {
         const result = await generateStagesWithAI(context);
-        if (result.fromAI || !teacherChangedStages) {
+        if (session !== state.editorSession || editor.hidden) return;
+        const changedWhileWaiting = JSON.stringify(readStageEditorRows()) !== JSON.stringify(currentStages);
+        if (!changedWhileWaiting && (result.fromAI || !teacherChangedStages)) {
           renderStageEditorRows(result.stages.map((stage, index) => ({ ...stage, id: clean(stage.id) || newStageId(), label: clean(stage.label) || `Pertemuan ${index + 1}`, type: stage.type === "Sumatif" ? "Sumatif" : "Formatif", guide: clean(stage.guide) })));
         }
-        setNotice(result.fromAI
+        setNotice(changedWhileWaiting ? "Tahapan yang diubah selama proses AI tetap dipertahankan." : result.fromAI
           ? "Draf tahapan dari AI siap. Silakan periksa dan sesuaikan sebelum menyimpan."
           : teacherChangedStages
             ? "AI belum dapat dihubungi. Tahapan yang sudah Anda ubah tetap aman dan tidak diganti."
             : "AI belum dapat dihubungi. Draf tahapan bawaan sudah disiapkan dan dapat Anda sesuaikan.");
       } finally {
-        button.disabled = false;
-        button.textContent = "✨ Susun Otomatis (AI)";
+        if (session === state.editorSession) { button.disabled = false; button.textContent = "Susun Otomatis dengan AI"; }
       }
     }
   });
 
   editor.addEventListener("change", (event) => {
-    if (event.target.id !== "assessmentChapterClass") return;
-    const subjectSelect = document.querySelector("#assessmentChapterSubject");
-    subjectSelect.innerHTML = subjectOptions(event.target.value);
+    if (event.target.id === "assessmentChapterTitlePlan") {
+      const reference = savedPlanItems(document.querySelector("#assessmentChapterClass").value, document.querySelector("#assessmentChapterSubject").value).find((item) => item.key === event.target.value);
+      state.editorSourceKey = reference?.key || "";
+      if (!reference) return;
+      document.querySelector("#assessmentChapterTitle").value = reference.item.chapterTitle || `Bab ${reference.order}`;
+      document.querySelector("#assessmentChapterOrder").value = reference.order;
+      document.querySelector("#assessmentChapterSemester").value = reference.semester;
+      document.querySelector("#assessmentChapterTp").value = reference.item.tp || "";
+      document.querySelector("#assessmentChapterIktp").value = reference.item.iktp || "";
+      return;
+    }
+    if (event.target.id === "assessmentChapterClass") {
+      const subjectSelect = document.querySelector("#assessmentChapterSubject");
+      subjectSelect.innerHTML = subjectOptions(event.target.value);
+      state.editorSourceKey = "";
+      refreshEditorSources(event.target.value, subjectSelect.value);
+      return;
+    }
+    if (event.target.id === "assessmentChapterSubject") {
+      state.editorSourceKey = "";
+      refreshEditorSources(document.querySelector("#assessmentChapterClass").value, event.target.value);
+    }
   });
 
   function recapRows() {
