@@ -165,9 +165,8 @@ export function renderPenilaian() {
             <label class="master-field assessment-wide-field"><span>Judul Bab</span><input id="assessmentChapterTitle" type="text" maxlength="120" placeholder="Bab I - Al-Qur'an" required></label>
             <label class="master-field"><span>Tujuan Pembelajaran Global (TP)</span><textarea id="assessmentChapterTp" rows="3" placeholder="Tuliskan tujuan pembelajaran bab ini..." required></textarea></label>
             <label class="master-field"><span>Indikator Ketercapaian (IKTP)</span><textarea id="assessmentChapterIktp" rows="3" placeholder="Tuliskan indikator ketercapaian bab ini..."></textarea></label>
-            <div class="tp-plan-quick"><label>Ambil TP dari rencana tersimpan<select id="assessmentSavedPlan"><option value="">Pilih rencana ajar</option></select></label><button class="master-secondary-button" type="button" data-assessment-action="use-saved-tp">Gunakan TP</button></div>
             <section class="assessment-stage-editor" aria-labelledby="assessmentStagesTitle">
-              <div class="assessment-stage-editor-heading"><div><h3 id="assessmentStagesTitle">Panduan Mengajar &amp; Penilaian Harian</h3><p>Atur kegiatan dan penilaian per pertemuan, lalu tinjau sebelum menyimpan.</p></div><button class="assessment-ai-button" type="button" data-assessment-action="generate-stages">Susun Otomatis dengan AI</button></div>
+              <div class="assessment-stage-editor-heading"><div><h3 id="assessmentStagesTitle">Panduan Mengajar &amp; Penilaian Harian</h3><p>Atur kegiatan dan penilaian per pertemuan, lalu tinjau sebelum menyimpan.</p></div><div class="assessment-stage-tools"><label class="assessment-session-field"><span>Jumlah Pertemuan</span><select id="assessmentStageSessionCount"><option value="auto" selected>Otomatis (sesuai bobot materi)</option><option value="2">2 Pertemuan (1 Formatif + 1 Sumatif)</option><option value="3">3 Pertemuan (2 Formatif + 1 Sumatif)</option><option value="4">4 Pertemuan (3 Formatif + 1 Sumatif)</option></select></label><button class="assessment-ai-button" type="button" data-assessment-action="generate-stages">Susun Otomatis dengan AI</button></div></div>
               <p id="assessmentEditorNotice" class="assessment-editor-notice" role="status" aria-live="polite"></p>
               <div id="assessmentStageRows" class="assessment-stage-rows"></div>
               <button class="assessment-add-stage" type="button" data-assessment-action="add-stage">＋ Tambah Pertemuan</button>
@@ -464,10 +463,6 @@ export async function initPenilaian(profile) {
     document.querySelector("#assessmentChapterSourceField").hidden = !choices.length;
     select.innerHTML = `<option value="">Isi identitas secara manual</option>${choices.map(({ item, key, semester, order }) => `<option value="${escapeHtml(key)}">${escapeHtml(item.chapterTitle || `Bab ${order}`)} · ${semester}</option>`).join("")}`;
     select.value = choices.some(({ key }) => key === state.editorSourceKey) ? state.editorSourceKey : "";
-    const savedPlans = document.querySelector("#assessmentSavedPlan");
-    const plans = plansForSelection(classId, subjectId).filter((plan) => plan.items?.length);
-    savedPlans.closest(".tp-plan-quick").hidden = !plans.length;
-    savedPlans.innerHTML = `<option value="">Pilih rencana ajar</option>${plans.map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.semesterScope === "2 Semester" ? "Semua Semester" : plan.semesterScope)} · ${escapeHtml(plan.academicYear)} — ${escapeHtml(String(plan.cp || "").slice(0, 65))}</option>`).join("")}`;
   }
 
   function openChapterEditor(chapter = null, reference = null) {
@@ -485,6 +480,7 @@ export async function initPenilaian(profile) {
     subjectSelect.value = chapter?.subjectId || state.subjectId;
     classSelect.disabled = subjectSelect.disabled = Boolean(chapter || reference);
     document.querySelector("#assessmentChapterSemester").value = reference?.semester || semesterLabels[(semesterNumber(chapter?.semester) || semesterNumber(state.semester) || 1) - 1];
+    document.querySelector("#assessmentStageSessionCount").value = "auto";
     const usedOrders = chapterEntries().map(({ order }) => Number(order) || 0);
     const order = chapter?.order || reference?.order || Math.max(0, ...usedOrders) + 1;
     document.querySelector("#assessmentChapterOrder").value = order;
@@ -1001,15 +997,6 @@ export async function initPenilaian(profile) {
     const stageActionButton = event.target.closest("[data-stage-action]");
     const stageAction = stageActionButton?.dataset.stageAction;
     if (action === "cancel-editor") closeChapterEditor();
-    if (action === "use-saved-tp") {
-      const plan = state.plans.find((item) => item.id === document.querySelector("#assessmentSavedPlan").value);
-      const firstItem = plan?.items?.[0];
-      if (!firstItem) return setNotice("Pilih rencana tersimpan yang memiliki daftar TP.", true);
-      if (await ask("Gunakan TP tersimpan?", `Gunakan TP dari bab “${firstItem.chapterTitle || "Bab pertama"}” pada kolom Tujuan Pembelajaran Global?`, "Gunakan")) {
-        document.querySelector("#assessmentChapterTp").value = firstItem.tp || "";
-        document.querySelector("#assessmentChapterIktp").value = firstItem.iktp || "";
-      }
-    }
     if (action === "add-stage") {
       renderStageEditorRows([...readStageEditorRows(), { id: newStageId(), label: "", type: "Formatif", guide: "" }]);
     }
@@ -1023,6 +1010,7 @@ export async function initPenilaian(profile) {
       const subjectId = document.querySelector("#assessmentChapterSubject").value;
       const chapterTitle = document.querySelector("#assessmentChapterTitle").value.trim();
       const tpGlobal = document.querySelector("#assessmentChapterTp").value.trim();
+      const sessionCount = document.querySelector("#assessmentStageSessionCount").value;
       if (!chapterTitle || !tpGlobal) {
         setNotice("Isi Judul Bab dan TP Global terlebih dahulu.", true);
         document.querySelector(!chapterTitle ? "#assessmentChapterTitle" : "#assessmentChapterTp").focus();
@@ -1036,6 +1024,7 @@ export async function initPenilaian(profile) {
         subjectName: state.subjects.find((item) => item.id === subjectId)?.name || "",
         chapterTitle,
         tpGlobal,
+        sessionCount: sessionCount === "auto" ? "auto" : Number(sessionCount),
         iktp: document.querySelector("#assessmentChapterIktp").value.trim()
       };
       const currentStages = readStageEditorRows();

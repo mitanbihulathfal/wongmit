@@ -1207,8 +1207,6 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .tp-generator-dialog > footer { border-top: 1px solid #dce4ed; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 22px; }
 .tp-saved-list { display: grid; gap: 8px; margin-bottom: 14px; }
 .tp-saved-list article { background: #f6f9fc; border: 1px solid #dce4ed; border-radius: 7px; padding: 12px; }
-.tp-plan-quick { align-items: end; display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
-.tp-plan-quick label { display: grid; flex: 1 1 260px; gap: 6px; }
 .tp-book-wrap { position: relative; }
 .tp-book-wrap > label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
 .tp-book-options { background: #fff; border: 1px solid #b9c6d5; border-radius: 7px; box-shadow: 0 12px 32px rgb(15 35 55 / 24%); overflow-y: auto; position: fixed; z-index: 1400; }
@@ -1332,6 +1330,11 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .assessment-stage-editor-heading { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 12px; }
 .assessment-stage-editor-heading h3 { color: #172b43; font-size: 16px; margin: 0; }
 .assessment-stage-editor-heading p { color: #69778a; font-size: 12px; margin: 4px 0 0; }
+.assessment-stage-tools { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; }
+.assessment-session-field { display: grid; gap: 4px; }
+.assessment-session-field > span { color: #43536a; font-size: 12px; font-weight: 800; }
+.assessment-session-field select { background: #fff; border: 1px solid #b9c6d5; border-radius: 6px; color: #17263b; font: inherit; font-size: 13px; max-width: 280px; min-height: 40px; padding: 0 10px; width: auto; }
+.assessment-session-field select:focus { border-color: var(--gold); outline: 0; box-shadow: 0 0 0 3px rgb(198 160 75 / 14%); }
 .assessment-stage-rows { display: grid; gap: 10px; }
 .assessment-stage-row { background: #fff; border: 1px solid #d5deea; border-radius: 8px; box-shadow: 0 2px 6px rgb(15 41 66 / 4%); display: grid; gap: 12px; min-width: 0; padding: 14px; }
 .assessment-stage-card-top { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
@@ -1823,7 +1826,6 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .assessment-full-editor .assessment-identity-title, .assessment-full-editor .assessment-stage-editor { grid-column: 1 / -1; }
 .assessment-wide-field { grid-column: 1 / -1; }
 .assessment-full-editor .master-field[hidden], .assessment-full-editor [hidden] { display: none !important; }
-.assessment-full-editor .tp-plan-quick[hidden] { display: none !important; }
 .assessment-full-editor .assessment-sticky-actions { position: sticky; }
 .assessment-chapter-list > .assessment-unified-card:first-child { margin-top: 0; }
 html[data-theme="dark"] .assessment-year { background: #243449; border-color: #43566d; color: #d2dbea; }
@@ -1870,9 +1872,10 @@ html[data-theme="dark"] .assessment-full-editor .assessment-sticky-actions { bac
   .assessment-page, .assessment-panel, .assessment-full-editor, #assessmentContent { max-width: 100%; min-width: 0; overflow-x: hidden; width: 100%; }
   .assessment-unified-card > *, .assessment-plan-copy > div { min-width: 0; }
   body:has(.assessment-page) .page-content { padding-left: 12px; padding-right: 12px; }
-  .assessment-class-bar { margin-bottom: 14px; }
-  .assessment-class-bar .assessment-filters { gap: 10px; }
-  .assessment-class-bar .assessment-filters label { gap: 2px; }
+  .assessment-class-bar { align-items: stretch; flex: 0 0 auto !important; gap: 0; height: auto !important; margin-bottom: 14px; min-height: 0 !important; }
+  .assessment-class-bar .assessment-filters { align-content: start; flex: 0 0 auto !important; gap: 10px; height: auto !important; margin: 0 0 12px; min-height: 0 !important; }
+  .assessment-class-bar .assessment-filters label { flex: 0 0 auto !important; gap: 4px; height: auto !important; min-height: 0 !important; }
+  .assessment-class-bar .assessment-year { margin-top: 0; }
   .assessment-class-bar .assessment-filters select { height: 42px; min-height: 42px; padding: 0 12px; }
   .assessment-plan-actions > button,
   .assessment-plan-empty .assessment-ai-button,
@@ -1881,6 +1884,9 @@ html[data-theme="dark"] .assessment-full-editor .assessment-sticky-actions { bac
   .assessment-unified-card .assessment-primary-button,
   .assessment-unified-card .assessment-outline-button { font-size: 13px; min-height: 40px; padding: 0 12px; }
   .assessment-link-button { justify-content: center; text-align: center; }
+  .assessment-stage-tools { align-items: stretch; flex-direction: column; gap: 8px; width: 100%; }
+  .assessment-stage-tools .assessment-ai-button { font-size: 13px; height: 40px; min-height: 40px; padding: 0 12px; }
+  .assessment-session-field select { max-width: none; min-height: 38px; width: 100%; }
 }
 
 /* Mode gelap: kartu "BAB YANG DINILAI" dan badge tahapan di header tabel nilai */
@@ -1889,5 +1895,7 @@ html[data-theme="dark"] .assessment-info-kicker { color: #93a7c2; }
 html[data-theme="dark"] .assessment-chapter-info strong { color: #f1f5f9; }
 html[data-theme="dark"] .assessment-guide-details ul { background: #1c2e43; border-color: #40566e; }
 html[data-theme="dark"] .assessment-filters select { background: #223449; border-color: #53677f; color: #f3f6fb; }
+html[data-theme="dark"] .assessment-session-field > span { color: #cbd5e1; }
+html[data-theme="dark"] .assessment-session-field select { background: #223449; border-color: #53677f; color: #f3f6fb; }
 html[data-theme="dark"] .assessment-table thead .assessment-stage-type--formatif { background: #26374d; color: #a8ceff; }
 html[data-theme="dark"] .assessment-table thead .assessment-stage-type--sumatif { background: #40351f; color: #f1d17c; }
