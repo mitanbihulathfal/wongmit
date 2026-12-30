@@ -1,2 +1,11 @@
 /*.txt
 /_ref/
+
+# Local Apps Script authentication, credential exports, and audit copies.
+.clasprc*.json
+.env
+.env.*
+client_secret*.json
+service-account*.json
+/.gas-bridge-audit/
+/gas-ai-bridge/.remote-backup/

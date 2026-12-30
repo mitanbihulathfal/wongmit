@@ -1,4 +1,4 @@
-function cleanFilename(value) {
+export function cleanFilename(value) {
   return String(value || "Laporan")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
     .replace(/\s+/g, "_")
@@ -21,7 +21,7 @@ function fitText(doc, text, x, y, width, options = {}) {
   doc.text(value, x, y, options.textOptions || {});
 }
 
-async function loadLogoData(source) {
+export async function loadLogoData(source) {
   const sources = [...new Set([
     source ? new URL(source, document.baseURI).href : "",
     new URL("./assets/logo-sekolah.png", document.baseURI).href
@@ -45,15 +45,16 @@ async function loadLogoData(source) {
   return null;
 }
 
-function drawLetterhead(doc, {
+export function drawLetterhead(doc, {
   title,
   schoolName,
   academicLine,
   schoolAddress,
-  logoData
+  logoData,
+  margin = 11,
+  omitEmptyAddress = false
 }) {
   const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 11;
   const contentWidth = pageWidth - margin * 2;
   const logoSize = 20;
   const textX = margin + logoSize + 6;
@@ -88,6 +89,11 @@ function drawLetterhead(doc, {
   });
 
   const addressTop = top + 22;
+  if (omitEmptyAddress && !schoolAddress) {
+    doc.setDrawColor(198, 160, 75);
+    doc.line(margin, addressTop, pageWidth - margin, addressTop);
+    return { margin, contentWidth, metadataTop: addressTop + 4 };
+  }
   const addressHeight = 5;
   doc.setFillColor(217, 210, 176);
   doc.rect(margin, addressTop, contentWidth, addressHeight, "F");

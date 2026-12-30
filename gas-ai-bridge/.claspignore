@@ -1,0 +1,5 @@
+# Allowlist: bridge runtime, curated reference data, and the verified manifest.
+**/**
+!Code.gs
+!Curriculum.gs
+!appsscript.json

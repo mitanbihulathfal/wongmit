@@ -33,6 +33,14 @@ Catatan
 
 ## 2026-12 (WONG MIT v2 — Firebase & GitHub Pages)
 
+### 30 Desember 2026 — Sprint 2.3 · Finalisasi Perangkat Ajar
+- **Bab & TP/CP:** kartu lebih rapat, warna semester, referensi dan panduan untuk dua tema, dropdown pindah semester di Preview/Edit. Pemilih identitas berurut semester dan nomor bab. Kembali berada di kiri atas editor.
+- **Panduan:** prompt GAS dan draf lokal mengutamakan penjelasan konsep, pendalaman dan umpan balik sesuai materi. Sumatif tetap terakhir. Batas 25 kata per TP/IKTP terkurasi, instruksi 1–2 kalimat dan batas 300 karakter di editor panduan dihapus. Tidak ada perubahan kurasi `mi-2025.3`.
+- **Integritas:** regenerasi dengan struktur yang sama mempertahankan ID. Simpan memeriksa ulang tahapan, tautan dan nilai termasuk nol. Input Nilai menolak kolom tahapan yang sudah berubah.
+- **Unduhan:** DOCX dan PDF A4 dari acuan aktif tiap semester dan bab manual, dengan kop, identitas, CP/sumber, TP/IKTP, panduan, nomor halaman dan ruang tanda tangan. Tidak mengirim permintaan AI atau menyertakan nilai individual. Unduhan draf DOCX di dialog tetap terpisah.
+- **Verifikasi:** 277/277 Node, Chrome data tiruan 320/360/768/1024/1280 px dalam dua tema. Dokumen stres dua semester dibuka di Microsoft Word dan PDF.js; kedua hasil cetak 8 halaman A4. GAS staging **v8 → v9** pada deployment yang sama. Batas uji live tercatat di `D:\PROJECT\WONG_MIT_v2\docs\PROJECT_STATUS.md`.
+- **Commit:** belum dibuat sesuai instruksi pemilik proyek.
+
 ### Milestone UI/UX, Keamanan & Dark Mode
 - `01ca4c4` — **fix(dark-mode):** Perbaikan `z-index` dropdown **Akses Cepat** & **Profil Topbar**, penegasan latar/kontras Mode Gelap, serta latar modal **Buat PR**.
 - `e145718` — **style(absensi,rekap):** Perampingan kontainer & tombol aksi bawah Absensi (*Hadir Semua* & *Simpan Absensi*) serta *sticky/freeze* header tabel (`thead`) di halaman Rekap.
