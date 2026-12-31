@@ -54,3 +54,8 @@ Identitas aplikasi dan identitas sekolah tetap dipisahkan:
 - Utamakan perubahan lokal sekecil mungkin dibanding refactor besar.
 - Gunakan kembali fungsi/utility/CSS yang sudah ada; hindari duplikasi.
 - Seluruh keputusan akhir berada pada pengguna.
+
+## Prosedur Housekeeping Sprint & Pembersihan File
+- Bersihkan file .bak, .new, atau file duplikat di root sebelum menyelesaikan sprint.
+- Pindahkan direktori tes penting atau artefak verifikasi ke luar direktori proyek utama (misal ke _BACKUP) jika tidak diperlukan dalam Git working tree.
+- Pastikan `node_modules` dan file sementara tidak masuk ke Git (`git status --short`).

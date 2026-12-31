@@ -1409,7 +1409,24 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .assessment-stage-guide { color: #64748b; }
 .assessment-stage-header-label { display: block; margin-bottom: 4px; white-space: normal; }
 .assessment-table thead .assessment-stage-type { background: #fff; }
+.assessment-table-wrap:has(.score-bulk) { position: relative; }
+.assessment-table thead th:has(.score-bulk):not(.assessment-sticky-column) { vertical-align: bottom; min-width: 106px; max-width: 125px; }
+.score-bulk-status { overflow-wrap: anywhere; }
+.score-bulk { display: grid; justify-items: center; gap: 5px; min-width: 0; margin: 7px 0 0; padding: 0; border: 0; }
+.score-bulk .assessment-score-input { background: #fff; color: #172a43; width: 76px; min-height: 34px; font-size: 13px; }
+html[data-theme="dark"] .score-bulk .assessment-score-input { background: #26374d; color-scheme: dark; }
+.score-bulk label { display: flex; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; }
+.score-bulk button { background: #f5d885; color: #162d47; border-radius: 5px; min-height: 32px; padding: 0 7px; font-size: 12px; }
+.score-bulk:disabled { opacity: .65; }
+.library-tabs { flex-wrap: wrap; gap: 0; }
+.library-tabs .assessment-tab { padding: 0 9px; font-size: 13px; }
+.library-plan { overflow-wrap: anywhere; }
+.library-plan h2, .library-plan h3, .library-plan summary { font-weight: 800; }
+.library-plan h3, .library-plan .master-action-group { margin-top: 16px; }
+.library-plan p { white-space: pre-wrap; margin-top: 5px; line-height: 1.6; }
+.library-plan summary { padding-top: 12px; cursor: pointer; text-decoration: underline; }
 @media print {
+  .score-bulk, .score-bulk-status, .library-tabs, .library-plan [data-submission] { display: none !important; }
   body:not(.printing-guru-card):has(.assessment-page) *:not(.assessment-print-area):not(.assessment-print-area *) { visibility: hidden !important; }
   .assessment-print-area, .assessment-print-area * { visibility: visible !important; }
   .assessment-print-area { display: block !important; left: 0; page: report-document; padding: 0; position: absolute; top: 0; width: 100%; }

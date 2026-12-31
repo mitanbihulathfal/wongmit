@@ -73,6 +73,7 @@ export function teachingSections(entries, describePlan) {
     if (!items.length) { sections.push({ paragraph: "Belum ada bab tersimpan." }); continue; }
     sections.push({ widths: [26, 37, 37], rows: [["Bab / Materi", "Tujuan Pembelajaran (TP)", "IKTP"],
       ...items.map(c => [c.chapterTitle, c.tp || "Belum diisi.", c.iktp || "Belum diisi."])] });
+    sections.push({ heading: `${semester} — Panduan Mengajar & Penilaian`, level: 1 });
     for (const c of items) {
       sections.push({ heading: c.chapterTitle, level: 2 });
       if (!c.stages.length) sections.push({ paragraph: noGuide });

@@ -231,23 +231,52 @@
         allow read, write: if isAdmin();
       }
 
-      // Perangkat Ajar: Hasil Generate CP & TP (teks saja, tanpa PDF/base64)
+      // Perangkat Ajar: Hasil Generate CP & TP & Pustaka Digital (tp_library_)
       match /teachingPlans/{planId} {
         allow read: if activeUser();
+
         allow create: if activeUser()
-          && request.resource.data.libraryStatus in ['none', 'pending'];
-        allow update: if activeUser() && (
-          request.auth.uid == resource.data.get('createdByUid', '')
-          || isAdmin()
-          || isHeadmaster()
-        );
+          && request.resource.data.createdByUid == request.auth.uid
+          && !request.resource.data.keys().hasAny(['reviewedByUid', 'reviewedByName', 'reviewedAt'])
+          && (
+            (!planId.matches('^tp_library_.*') && request.resource.data.get('libraryStatus', 'none') == 'none')
+            || (planId.matches('^tp_library_.*') && request.resource.data.libraryStatus == 'pending')
+          );
+
+        allow update: if activeUser()
+          && request.resource.data.createdByUid == resource.data.createdByUid
+          && (
+            (resource.data.createdByUid == request.auth.uid && (
+              // Edit acuan pribadi lama dapat mengembalikan approved ke pending.
+              (!planId.matches('^tp_library_.*')
+                && (request.resource.data.get('libraryStatus', 'none') == resource.data.get('libraryStatus', 'none')
+                  || request.resource.data.get('libraryStatus', 'none') ==
+                    (resource.data.get('libraryStatus', 'none') == 'approved' ? 'pending' : 'none'))
+                && !request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['reviewedByUid', 'reviewedByName', 'reviewedAt']))
+              || (planId.matches('^tp_library_.*')
+                && resource.data.libraryStatus == 'rejected'
+                && request.resource.data.libraryStatus == 'pending'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['libraryStatus', 'updatedAt']))
+            ))
+            || ((isAdmin() || isHeadmaster())
+              && planId.matches('^tp_library_.*')
+              && resource.data.libraryStatus == 'pending'
+              && request.resource.data.libraryStatus in ['approved', 'rejected']
+              && request.resource.data.reviewedByUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'libraryStatus', 'reviewedByUid', 'reviewedByName', 'reviewedAt', 'updatedAt'
+              ]))
+          );
+
+        // Hapus: Pemilik dapat menghapus dokumen pribadi/rejected/pending miliknya; Admin/Kepsek bebas
         allow delete: if activeUser() && (
-          request.auth.uid == resource.data.get('createdByUid', '')
-          || isAdmin()
+          (resource.data.createdByUid == request.auth.uid && resource.data.get('libraryStatus', 'none') != 'approved')
+          || isAdmin() || isHeadmaster()
         );
       }
 
-      // Future module collections stay denied until explicit policies are reviewed.
+// Future module collections stay denied until explicit policies are reviewed.
       match /{document=**} {
         allow read, write: if false;
       }

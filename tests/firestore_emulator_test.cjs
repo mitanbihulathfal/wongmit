@@ -1,0 +1,130 @@
+
+const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
+const fs = require('fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { setLogLevel } = require('firebase/firestore');
+
+async function runTest() {
+  const testEnv = await initializeTestEnvironment({
+    projectId: 'demo-wongmit',
+    firestore: { host: '127.0.0.1', port: 8080,
+      rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8') }
+  });
+  try {
+    await testEnv.clearFirestore();
+    // activeUser() dan peran diambil dari users, bukan klaim token.
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await db.doc('users/guru_uid').set({ role: 'guru', isActive: true });
+      await db.doc('users/admin_uid').set({ role: 'admin', isActive: true });
+      await db.doc('users/kepala_uid').set({ role: 'guru', roles: ['Kepala Sekolah'], isActive: true });
+      await db.doc('teachingPlans/old_pending').set({ createdByUid: 'guru_uid', libraryStatus: 'pending' });
+      await db.doc('teachingPlans/old_approved').set({
+        createdByUid: 'guru_uid', libraryStatus: 'approved', reviewedByUid: 'admin_uid'
+      });
+    });
+    await verifyPlans(testEnv);
+  } finally {
+    await testEnv.cleanup();
+  }
+}
+
+async function verifyPlans(testEnv) {
+  setLogLevel('error');
+  const dbGuru = testEnv.authenticatedContext('guru_uid').firestore();
+  const dbAdmin = testEnv.authenticatedContext('admin_uid').firestore();
+
+  console.log("1. Guru buat dokumen pribadi (none):");
+  await assertSucceeds(dbGuru.collection('teachingPlans').doc('pribadi_1').set({
+    createdByUid: 'guru_uid',
+    libraryStatus: 'none',
+    title: 'Pribadi'
+  }));
+
+  console.log("2. Guru buat pengajuan pending (tp_library_...):");
+  await assertSucceeds(dbGuru.collection('teachingPlans').doc('tp_library_test').set({
+    createdByUid: 'guru_uid',
+    libraryStatus: 'pending',
+    title: 'Pengajuan'
+  }));
+
+  console.log("3. Guru self-approval (pending -> approved): Ditolak");
+  await assertFails(dbGuru.collection('teachingPlans').doc('tp_library_test').update({
+    libraryStatus: 'approved'
+  }));
+
+  console.log("4. Reviewer (Admin) menyetujui (pending -> approved): Berhasil");
+  await assertSucceeds(dbAdmin.collection('teachingPlans').doc('tp_library_test').update({
+    libraryStatus: 'approved',
+    reviewedByUid: 'admin_uid',
+    reviewedByName: 'Admin',
+    reviewedAt: new Date(),
+    updatedAt: new Date()
+  }));
+
+  console.log("5. Guru ubah isi approved: Ditolak");
+  await assertFails(dbGuru.collection('teachingPlans').doc('tp_library_test').update({
+    title: 'Ubah Isi'
+  }));
+
+  console.log("6. Guru ajukan kembali (rejected -> pending): Berhasil (buat uji rejected)");
+  const dbHead = testEnv.authenticatedContext('kepala_uid').firestore();
+  const rejected = dbGuru.doc('teachingPlans/tp_library_rej');
+  await assertSucceeds(rejected.set({
+    createdByUid: 'guru_uid',
+    libraryStatus: 'pending',
+    title: 'Ditolak'
+  }));
+  await assertSucceeds(dbHead.doc(rejected.path).update({ libraryStatus: 'rejected',
+    reviewedByUid: 'kepala_uid', reviewedByName: 'Kepala', reviewedAt: new Date(), updatedAt: new Date()
+  }));
+  await assertFails(rejected.update({ libraryStatus: 'pending', title: 'Berubah' }));
+  await assertFails(rejected.update({ libraryStatus: 'pending', reviewedByUid: 'guru_uid' }));
+  await assertSucceeds(rejected.update({ libraryStatus: 'pending', updatedAt: new Date() }));
+  assert.equal((await rejected.get()).data().reviewedByUid, 'kepala_uid');
+
+  console.log('7. Dokumen lama tanpa status dapat diedit; pemilik dan metadata review dilindungi');
+  const old = dbGuru.doc('teachingPlans/old');
+  const owner = { createdByUid: 'guru_uid' };
+  await assertSucceeds(old.set(owner));
+  await assertSucceeds(old.update({ cp: 'Lama' }));
+  await assertSucceeds(old.update({ cp: 'Baru', libraryStatus: 'none' }));
+  await assertFails(old.update({ createdByUid: 'admin_uid' }));
+  await assertFails(old.update({ libraryStatus: 'pending' }));
+  for (const field of ['reviewedByUid', 'reviewedByName', 'reviewedAt']) {
+    await assertFails(dbGuru.doc('teachingPlans/private_fake').set({ ...owner, [field]: 'fake' }));
+    await assertFails(dbGuru.doc('teachingPlans/tp_library_fake').set({ ...owner, libraryStatus: 'pending', [field]: 'fake' }));
+    await assertFails(old.update({ [field]: 'fake' }));
+    await assertFails(rejected.update({ [field]: 'fake' }));
+  }
+
+  console.log('8. Pending terkunci; reviewer harus sesuai UID, prefiks, status, dan daftar field');
+  await assertFails(rejected.update({ title: 'Perubahan' }));
+  await assertFails(rejected.update({ libraryStatus: 'rejected' }));
+  await assertFails(rejected.update({ libraryStatus: 'none' }));
+  const approve = { libraryStatus: 'approved', reviewedByUid: 'admin_uid' };
+  const review = dbAdmin.doc(rejected.path);
+  await assertFails(dbAdmin.doc('teachingPlans/old_pending').update(approve));
+  await assertFails(review.update({ ...approve, reviewedByUid: 'guru_uid' }));
+  await assertFails(review.update({ ...approve, cp: 'Baru' }));
+  await assertFails(review.update({ ...approve, createdByUid: 'admin_uid' }));
+  await assertSucceeds(review.update(approve));
+  await assertFails(review.update({ libraryStatus: 'rejected' }));
+  await assertFails(rejected.delete());
+
+  console.log('9. Approved pribadi lama bisa diedit dan kembali pending, salinan Pustaka tetap terkunci');
+  const legacy = dbGuru.doc('teachingPlans/old_approved');
+  const edit = { items: [{ cp: 'Revisi' }], libraryStatus: 'pending', updatedAt: new Date() };
+  await assertFails(rejected.update(edit));
+  await assertFails(dbHead.doc(legacy.path).update(edit));
+  await assertFails(legacy.update({ ...edit, reviewedByUid: 'guru_uid' }));
+  await assertSucceeds(legacy.update({ cp: 'Baru', libraryStatus: 'approved' }));
+  await assertSucceeds(legacy.update(edit));
+  await assertFails(legacy.update({ libraryStatus: 'approved' }));
+  await assertFails(dbAdmin.doc(legacy.path).update(approve));
+
+  console.log("ALL EMULATOR SECURITY TESTS PASSED");
+}
+
+runTest().catch(e => { console.error("Test failed:", e); process.exit(1); });

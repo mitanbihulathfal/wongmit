@@ -4,11 +4,13 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  query,
   serverTimestamp,
   updateDoc,
+  where,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-import { db } from "../firebase-init.js";
+import { auth, db } from "../firebase-init.js";
 
 const CATEGORIES = [
   "PAI & B. Arab (Kemenag)",
@@ -123,6 +125,30 @@ function bookIcon() {
   return '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v2H3z"/></svg>';
 }
 
+function teachingCard(snapshot, pending) {
+  // libraryPlanText menyimpan referensi dan panduan per bab sebagai teks di notes.
+  const { subjectName, className, academicYear, semesterScope, cp, sourceTitle, items, notes } = snapshot.data();
+  const text = value => typeof value === "string" ? escapeHtml(value.trim()) : "";
+  const chapters = Array.isArray(items) ? items.filter(Boolean) : [];
+  return `<article class="assessment-panel library-plan">
+    <h2>${text(subjectName) || "Perangkat Ajar"} · Kelas ${text(className) || "–"}</h2>
+    <p>${text(semesterScope)} · ${text(academicYear)}</p>
+    <details><summary>${pending ? "Tinjau" : "Lihat perangkat ajar"}</summary>
+      <h3>Capaian Pembelajaran (CP)</h3><p>${text(cp) || "Belum diisi."}</p>
+      ${chapters.map(item => `<h3>${text(item.semester)} · ${text(item.chapterTitle)}</h3>
+        <p><strong>TP:</strong> ${text(item.tp) || "Belum diisi."}</p>
+        <p><strong>IKTP:</strong> ${text(item.iktp) || "Belum diisi."}</p>`).join("")}
+      <h3>Referensi dan panduan mengajar</h3>
+      ${text(sourceTitle) ? `<p>${text(sourceTitle)}</p>` : ""}
+      <p>${text(notes) || "Panduan belum tersedia."}</p>
+      ${pending ? `<div class="master-action-group" data-submission="${escapeHtml(snapshot.id)}">
+        <button class="master-primary-button" type="button" data-review="approved">Setujui</button>
+        <button class="master-secondary-button digital-book-delete" type="button" data-review="rejected">Tolak</button>
+      </div>` : ""}
+    </details>
+  </article>`;
+}
+
 export function renderPustaka(profile) {
   const canManage = canManageBooks(profile);
   const categoryOptions = CATEGORIES.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
@@ -132,9 +158,15 @@ export function renderPustaka(profile) {
   return `
     <section class="master-page digital-library-page" aria-labelledby="digitalLibraryTitle">
       <div class="master-page-header">
-        <div><p class="page-eyebrow">AKADEMIK &amp; KEGIATAN</p><h1 id="digitalLibraryTitle" class="page-title">Pustaka Digital</h1><p class="page-description">Temukan dan buka buku digital pembelajaran dari Google Drive.</p></div>
+        <div><p class="page-eyebrow">AKADEMIK &amp; KEGIATAN</p><h1 id="digitalLibraryTitle" class="page-title">Pustaka Digital</h1><p class="page-description">Temukan buku digital dan perangkat ajar yang telah disetujui.</p></div>
         ${canManage ? '<div class="master-action-group"><button class="master-primary-button" type="button" data-digital-book-action="add">＋ Tambah Buku</button><button class="master-secondary-button" type="button" data-digital-book-action="open-import">Impor Massal</button></div>' : ""}
       </div>
+      <nav class="assessment-tabs library-tabs" aria-label="Koleksi pustaka">
+        <button type="button" class="assessment-tab is-active" data-library-tab="books" aria-pressed="true">Buku</button>
+        <button type="button" class="assessment-tab" data-library-tab="approved" aria-pressed="false">Perangkat Ajar</button>
+        ${canManage ? '<button type="button" class="assessment-tab" data-library-tab="pending" aria-pressed="false">Pengajuan</button>' : ""}
+      </nav>
+      <div id="libraryBooks">
       <div class="master-toolbar digital-library-toolbar">
         <label class="master-search"><span class="sr-only">Cari buku digital</span><input id="digitalBookSearch" type="search" placeholder="Cari judul, mapel, atau kategori..." autocomplete="off"></label>
         <label class="master-filter digital-library-category-filter"><span>Kategori</span><select id="digitalBookCategoryFilter"><option value="">Semua kategori</option>${categoryOptions}</select></label>
@@ -144,6 +176,11 @@ export function renderPustaka(profile) {
       </div>
       <div id="digitalBookGrid" class="digital-book-grid"><div class="master-empty">Memuat pustaka digital...</div></div>
       <p id="digitalBookStatus" class="master-status" role="status" aria-live="polite"></p>
+      </div>
+      <div id="libraryTeaching" hidden>
+        <p class="master-status" role="status"></p>
+        <div id="libraryPlans"></div>
+      </div>
     </section>
     ${canManage ? `<dialog id="digitalBookDialog" class="master-dialog master-dialog-wide">
       <form id="digitalBookForm" class="master-dialog-form">
@@ -176,8 +213,81 @@ export function renderPustaka(profile) {
     </dialog>` : ""}`;
 }
 
+function initTeachingTabs(profile, canManage) {
+  const page = document.querySelector(".digital-library-page");
+  const books = page.querySelector("#libraryBooks");
+  const bookActions = page.querySelector(".master-page-header .master-action-group");
+  const panel = page.querySelector("#libraryTeaching");
+  const status = panel.querySelector(".master-status");
+  const list = panel.querySelector("#libraryPlans");
+  const tabs = page.querySelectorAll("[data-library-tab]");
+  let active = "books";
+  let revision = 0;
+
+  tabs.forEach(tab => tab.addEventListener("click", async () => {
+    const next = tab.dataset.libraryTab;
+    if (next !== "books" && next !== "approved" && !(canManage && next === "pending")) return;
+    active = next;
+    const current = ++revision;
+    tabs.forEach(item => {
+      item.classList.toggle("is-active", item === tab);
+      item.setAttribute("aria-pressed", String(item === tab));
+    });
+    books.hidden = active !== "books";
+    if (bookActions) bookActions.hidden = books.hidden;
+    panel.hidden = !books.hidden;
+    list.replaceChildren();
+    if (panel.hidden) return;
+    status.textContent = "Memuat perangkat ajar…";
+    try {
+      const result = await getDocs(query(collection(db, "teachingPlans"), where("libraryStatus", "==", next)));
+      if (current !== revision) return;
+      const plans = result.docs.filter(item => item.id.startsWith("tp_library_") && item.data().libraryStatus === next);
+      list.innerHTML = plans.map(item => teachingCard(item, next === "pending")).join("");
+      status.textContent = plans.length ? "" : next === "pending" ? "Tidak ada pengajuan yang menunggu tinjauan." : "Belum ada perangkat ajar yang disetujui.";
+    } catch {
+      if (current === revision) status.textContent = "Gagal memuat perangkat ajar. Pilih kembali tab untuk mencoba lagi.";
+    }
+  }));
+
+  if (!canManage) return;
+  list.addEventListener("click", async event => {
+    const button = event.target.closest("[data-review]");
+    if (!button || button.disabled || active !== "pending") return;
+    const group = button.closest("[data-submission]");
+    const id = group.dataset.submission;
+    const libraryStatus = button.dataset.review;
+    const uid = auth.currentUser?.uid;
+    if (!uid || uid !== (profile.uid || profile.id)) {
+      status.textContent = "Sesi berubah. Silakan masuk kembali.";
+      return;
+    }
+    if (!id.startsWith("tp_library_") || !["approved", "rejected"].includes(libraryStatus)) return;
+    const card = group.closest("article");
+    if (!window.confirm(`${button.textContent} pengajuan “${card.querySelector("h2").textContent}”?`)) return;
+    const buttons = group.querySelectorAll("button");
+    buttons.forEach(item => { item.disabled = true; });
+    const current = revision;
+    try {
+      await updateDoc(doc(db, "teachingPlans", id), {
+        libraryStatus, reviewedByUid: uid, reviewedByName: profile.displayName || profile.name || "Peninjau",
+        reviewedAt: serverTimestamp(), updatedAt: serverTimestamp()
+      });
+      if (current !== revision) return;
+      card.remove();
+      status.textContent = libraryStatus === "approved" ? "Pengajuan disetujui dan tersedia di Perangkat Ajar." : "Pengajuan ditolak.";
+      if (!list.childElementCount) status.textContent += " Tidak ada pengajuan lain.";
+    } catch {
+      if (current === revision) status.textContent = "Keputusan gagal disimpan. Muat ulang tab Pengajuan untuk memeriksa status dan akses Anda.";
+    } finally {
+      buttons.forEach(item => { item.disabled = false; });
+    }
+  });
+}
+
 export function initPustaka(profile) {
   const canManage = canManageBooks(profile);
+  initTeachingTabs(profile, canManage);
   const grid = document.querySelector("#digitalBookGrid");
   const searchInput = document.querySelector("#digitalBookSearch");
   const categoryFilter = document.querySelector("#digitalBookCategoryFilter");

@@ -583,7 +583,16 @@ export async function initPenilaian(profile) {
           <div class="assessment-homework-form-actions"><button type="submit" class="assessment-primary-button">Simpan PR</button><button type="button" class="master-secondary-button" data-assessment-action="cancel-homework">Batal</button></div>
         </form>` : ""}
       </section>
-      ${chapter ? `<div class="assessment-table-wrap"><table class="assessment-table"><thead><tr><th>No</th><th class="assessment-sticky-column">Nama Siswa</th>${stages.map((stage) => `<th><span class="assessment-stage-header-label">${escapeHtml(stage.label)}</span><span class="assessment-stage-type assessment-stage-type--${stage.type === "Sumatif" ? "sumatif" : "formatif"}">${escapeHtml(stage.type)}</span></th>`).join("")}<th>Rata-rata Bab</th></tr></thead><tbody>${students.length ? students.map((student, index) => {
+      ${chapter ? `${students.length ? '<p class="assessment-tip score-bulk-status" role="status">Terapkan hanya mengisi nilai kosong. Pilih Ganti semua untuk mengganti nilai satu kolom.</p>' : ""}
+      <div class="assessment-table-wrap"><table class="assessment-table"><thead><tr><th>No</th><th class="assessment-sticky-column">Nama Siswa</th>${stages.map((stage, index) => `<th scope="col">
+        <span class="assessment-stage-header-label">${escapeHtml(stage.label)}</span><span class="assessment-stage-type assessment-stage-type--${stage.type === "Sumatif" ? "sumatif" : "formatif"}">${escapeHtml(stage.type)}</span>
+        ${students.length ? `<fieldset class="score-bulk" ${state.busy ? "disabled" : ""}>
+          <legend class="sr-only">Isi sekaligus: ${escapeHtml(stage.label)}</legend>
+          <input class="assessment-score-input" type="number" min="0" max="100" step="0.01" required inputmode="decimal" placeholder="0–100" data-bulk-value aria-label="Nilai sekaligus ${escapeHtml(stage.label)}">
+          <label><input type="checkbox" data-bulk-all> Ganti semua</label>
+          <button type="button" data-assessment-action="apply-scores" data-column="${index}">Terapkan</button>
+        </fieldset>` : ""}
+      </th>`).join("")}<th>Rata-rata Bab</th></tr></thead><tbody>${students.length ? students.map((student, index) => {
         const saved = savedScores[student.id] || {};
         const values = stages.map((stage, stageIndex) => legacyStageValue(saved, stage, stageIndex));
         const avg = average(values);
@@ -746,6 +755,27 @@ export async function initPenilaian(profile) {
     state.appName = typeof system.appName === "string" && system.appName.trim() ? system.appName.trim() : "WONG MIT";
     renderTabs();
     setNotice("");
+  }
+
+  function applyScoreColumn(button) {
+    if (state.busy) return;
+    const controls = button.closest("fieldset");
+    const input = controls.querySelector("[data-bulk-value]");
+    const replace = controls.querySelector("[data-bulk-all]");
+    if (!input.reportValidity()) return;
+    const label = button.closest("th").querySelector(".assessment-stage-header-label").textContent;
+    if (replace.checked && !window.confirm(`Ganti seluruh nilai kolom “${label}” menjadi ${input.value}, termasuk nilai 0?`)) return;
+    let count = 0;
+    for (const cell of content.querySelectorAll(`[data-score-student][data-score-stage-index="${button.dataset.column}"]`)) {
+      if (!replace.checked && (cell.value !== "" || cell.validity.badInput)) continue;
+      cell.value = input.value;
+      updateScoreAverage(cell.closest("tr"));
+      count++;
+    }
+    replace.checked = false;
+    content.querySelector(".score-bulk-status").textContent = count
+      ? `${label}: ${count} nilai diterapkan. Klik Simpan Nilai untuk menyimpan.`
+      : `${label}: tidak ada nilai kosong di kolom ini.`;
   }
 
   function currentScorePayload() {
@@ -1206,7 +1236,7 @@ export async function initPenilaian(profile) {
           if (saved.createdByUid !== userUid) throw new Error("Pengajuan tidak dapat diperbarui.");
           if (saved.libraryStatus === "approved") return "Perangkat ajar ini sudah disetujui.";
           if (saved.libraryStatus !== "rejected") return "Perangkat ajar ini sudah diajukan dan menunggu tinjauan.";
-          tx.update(target, { ...payload, libraryStatus: "pending", updatedAt: serverTimestamp() });
+          tx.update(target, { libraryStatus: "pending", updatedAt: serverTimestamp() });
         } else {
           tx.set(target, { ...payload, libraryStatus: "pending", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
         }
@@ -1435,6 +1465,7 @@ export async function initPenilaian(profile) {
     const actionButton = event.target.closest("[data-assessment-action]");
     if (!actionButton) return;
     const action = actionButton.dataset.assessmentAction;
+    if (action === "apply-scores") return applyScoreColumn(actionButton);
     try {
       if (action === "toggle-download") {
         toggleTeachingMenu(actionButton.getAttribute("aria-expanded") !== "true");
@@ -1534,15 +1565,17 @@ export async function initPenilaian(profile) {
     }
   });
 
-  content.addEventListener("input", (event) => {
-    const input = event.target.closest("[data-score-student]");
-    if (!input) return;
-    const row = input.closest("tr");
+  function updateScoreAverage(row) {
     const values = [...row.querySelectorAll("[data-score-field]")].map((item) => item.value);
     const avg = average(values);
     const output = row.querySelector("[data-score-average]");
     output.textContent = scoreLabel(avg);
     output.className = `assessment-average ${avg === null ? "is-empty" : avg >= 75 ? "is-passed" : "is-remedial"}`;
+  }
+
+  content.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-score-student]");
+    if (input) updateScoreAverage(input.closest("tr"));
   });
 
   content.addEventListener("change", (event) => {
