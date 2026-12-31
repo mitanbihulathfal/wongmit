@@ -3,7 +3,7 @@ const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@fir
 const fs = require('fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { setLogLevel } = require('firebase/firestore');
+const { setLogLevel, serverTimestamp } = require('firebase/firestore');
 
 async function runTest() {
   const testEnv = await initializeTestEnvironment({
@@ -17,6 +17,7 @@ async function runTest() {
     await testEnv.withSecurityRulesDisabled(async context => {
       const db = context.firestore();
       await db.doc('users/guru_uid').set({ role: 'guru', isActive: true });
+      await db.doc('users/other_uid').set({ role: 'guru', isActive: true });
       await db.doc('users/admin_uid').set({ role: 'admin', isActive: true });
       await db.doc('users/kepala_uid').set({ role: 'guru', roles: ['Kepala Sekolah'], isActive: true });
       await db.doc('teachingPlans/old_pending').set({ createdByUid: 'guru_uid', libraryStatus: 'pending' });
@@ -123,6 +124,55 @@ async function verifyPlans(testEnv) {
   await assertSucceeds(legacy.update(edit));
   await assertFails(legacy.update({ libraryStatus: 'approved' }));
   await assertFails(dbAdmin.doc(legacy.path).update(approve));
+
+  console.log('10. Revisi terisolasi, hak editor dan penggantian atomik');
+  const context = { ...owner, subjectId: 'mtk', subjectName: 'Matematika', className: 'IV A',
+    academicYear: '2026', semesterScope: 'Semester 1', teacherId: 'guru', submittedByName: 'Guru' };
+  const source = dbGuru.doc('teachingPlans/tp_library_math');
+  const revision = dbGuru.doc(source.path + '_rev');
+  const chapter = dbGuru.doc('assessmentChapters/active');
+  const score = dbGuru.doc('assessmentScores/active');
+  const stages = [{ id: 'P1', guide: 'Asli' }];
+  const scores = { siswa: { P1: 0 } };
+  await assertSucceeds(chapter.set({ ...owner, stages }));
+  await assertSucceeds(score.set({ ...owner, scores }));
+  const approveVersion = { ...approve, reviewedAt: serverTimestamp() };
+  await assertSucceeds(source.set({ ...context, libraryStatus: 'pending' }));
+  await assertSucceeds(dbAdmin.doc(source.path).update(approveVersion));
+  const draft = { ...context, revisionOf: source.id, previousVersion: (await source.get()).data().reviewedAt,
+    editedByUid: 'guru_uid', libraryStatus: 'pending', cp: 'Revisi' };
+  for (const change of [{ scores }, { subjectId: 'ipa' }, { className: 'IV B' }, { createdByUid: 'admin_uid' },
+    { editedByUid: 'kepala_uid' }, { previousVersion: null }, { revisionOf: 'old_approved' }]) {
+    await assertFails(revision.set({ ...draft, ...change }));
+  }
+  await assertFails(dbGuru.doc(revision.path + '2').set(draft));
+  const other = testEnv.authenticatedContext('other_uid').firestore();
+  await assertFails(other.doc(revision.path).set({ ...draft, editedByUid: 'other_uid' }));
+  await assertFails(other.doc(source.path).delete());
+  await assertSucceeds(revision.set(draft));
+  await assertFails(revision.update({ cp: 'Edit langsung' }));
+  await assertFails(dbGuru.batch().update(revision, { ...approveVersion, reviewedByUid: 'guru_uid' })
+    .delete(source).commit());
+  await assertFails(source.delete());
+  await assertFails(dbAdmin.doc(revision.path).update(approveVersion));
+  await assertSucceeds(dbAdmin.doc(revision.path).update({ ...approve, libraryStatus: 'rejected' }));
+  assert.equal((await source.get()).data().libraryStatus, 'approved');
+  await assertSucceeds(dbHead.doc(revision.path).set({ ...draft, editedByUid: 'kepala_uid' }));
+  const replace = () => dbAdmin.batch().update(dbAdmin.doc(revision.path), approveVersion)
+    .delete(dbAdmin.doc(source.path)).commit();
+  await assertFails(dbAdmin.batch().update(dbAdmin.doc(revision.path), approveVersion)
+    .delete(dbAdmin.doc(legacy.path)).commit());
+  await assertSucceeds(replace());
+  assert.equal((await source.get()).exists, false);
+  assert.equal((await revision.get()).data().libraryStatus, 'approved');
+  await assertFails(replace());
+  const stale = dbGuru.doc(revision.path + '_rev');
+  await assertSucceeds(stale.set({ ...draft, revisionOf: revision.id, previousVersion: (await revision.get()).data().reviewedAt }));
+  await assertSucceeds(dbHead.doc(revision.path).delete());
+  await assertFails(dbAdmin.doc(stale.path).update(approveVersion));
+  assert.deepEqual((await chapter.get()).data(), { ...owner, stages });
+  assert.deepEqual((await score.get()).data(), { ...owner, scores });
+  assert.equal((await legacy.get()).data().cp, 'Baru');
 
   console.log("ALL EMULATOR SECURITY TESTS PASSED");
 }

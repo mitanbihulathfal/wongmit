@@ -84,32 +84,109 @@ export function teachingSections(entries, describePlan) {
   return sections;
 }
 
+// Keep legacy free text intact when no exact chapter or meeting boundary is known.
+export function publishedSections(plan) {
+  const sections = [{ heading: "B. Capaian Pembelajaran", level: 1 },
+    { paragraph: plan.cp || "Belum diisi." }, { heading: "Referensi", level: 1 }];
+  if (plan.sourceTitle) sections.push({ paragraph: plan.sourceTitle });
+  const notes = String(plan.notes || "").replace(/\r\n/g, "\n");
+  const chapters = Array.isArray(plan.items) ? plan.items.filter(Boolean) : [];
+  let end = notes.length;
+  const groups = new Map();
+  const guides = [];
+  for (let i = chapters.length - 1; i >= 0; i--) {
+    const c = chapters[i];
+    const marker = `${c.semester} · ${c.chapterTitle}\n`;
+    const start = notes.lastIndexOf(marker, end - 1);
+    if (start < 0 || (start && notes[start - 1] !== "\n")) continue;
+    guides[i] = notes.slice(start + marker.length, end).trim();
+    end = start;
+  }
+  if (notes.slice(0, end).trim()) sections.push({ paragraph: notes.slice(0, end).trim() });
+  chapters.forEach((chapter, i) => {
+    const term = chapter.semester || plan.semesterScope || "Semester";
+    if (!groups.has(term)) groups.set(term, []);
+    groups.get(term).push({ chapter, guide: guides[i] });
+  });
+  for (const [term, entries] of groups) {
+    sections.push({ heading: term, level: 1, term });
+    for (const { chapter, guide } of entries) {
+      sections.push({ heading: chapter.chapterTitle || "Bab", level: 2 },
+        { widths: [50, 50], rows: [["Tujuan Pembelajaran (TP)", "IKTP"], [chapter.tp || "–", chapter.iktp || "–"]] },
+        { heading: "Panduan Mengajar & Penilaian", level: 2 });
+      const meetings = (guide || noGuide).split(/\n(?=[^\n]+ · (?:Formatif|Sumatif)\s*\n)/i);
+      const rows = meetings.map(value => {
+        const match = value.match(/^([^\n]+) · (Formatif|Sumatif)\s*\n([\s\S]*)$/i);
+        return match ? match.slice(1) : ["", "", value];
+      });
+      sections.push({ widths: [22, 14, 64], rows: [["Pertemuan", "Asesmen", "Panduan"], ...rows] });
+    }
+  }
+  return sections;
+}
+
 const navy = "17395E";
 const blank = "........................................";
 const dateLine = "Tempat, tanggal: ..................................................";
 const noLines = edge => Object.fromEntries(["top", "bottom", "left", "right", "insideHorizontal", "insideVertical"].map(key => [key, edge]));
 
+export function teachingClassLine({ className, phase, semesterScope }) {
+  return [
+    className && (/^kelas\b/i.test(className) ? className : `Kelas ${className}`),
+    phase && `Fase ${phase}`,
+    semesterScope
+  ].filter(Boolean).join(" · ");
+}
+
+async function loadHeadmasterSignature(source) {
+  if (typeof source !== "string" || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(source)) return null;
+  const png = await loadLogoData(source, { fallback: false });
+  if (!png) return null;
+  const image = new Image();
+  image.src = png;
+  await image.decode();
+  return { png, width: image.naturalWidth, height: image.naturalHeight };
+}
+
+function fitSignature(signature, maxWidth, maxHeight) {
+  const scale = Math.min(maxWidth / signature.width, maxHeight / signature.height);
+  return { width: signature.width * scale, height: signature.height * scale };
+}
+
 export async function createTeachingDocument(format, identity, sections) {
   const { className, phase, subjectName, academicYear, teacherName, headmasterName } = identity;
   const academicLine = `Tahun Ajaran ${academicYear || "–"}`;
+  const cover = {
+    logo: await loadLogoData(identity.coverLogoUrl ?? identity.logoUrl, { fallback: false }),
+    school: identity.coverSchoolName ?? identity.schoolName,
+    subject: subjectName,
+    context: teachingClassLine(identity),
+    year: academicYear && !/^[-–—]$/.test(academicYear) ? academicLine : ""
+  };
   const body = [
     { heading: "A. Identitas", level: 1 },
     { widths: [22, 4, 74], rows: [["Identitas", "", "Keterangan"], ["Pengajar", ":", teacherName || blank],
       ["Kelas / Fase", ":", `${className} / ${phase || "–"}`], ["Mata Pelajaran", ":", subjectName], ["Tahun Ajaran", ":", academicYear || "–"]] },
     ...sections
   ];
-  const signers = [["Kepala Madrasah", headmasterName || blank], ["Pengajar", teacherName || blank]];
+  const nip = text(identity.headmasterNip);
+  const signature = await loadHeadmasterSignature(identity.headmasterSignatureDataUrl);
+  const signers = [
+    { role: "Kepala Madrasah", name: headmasterName || blank,
+      nip: headmasterName && /^[\d ]+$/.test(nip) && nip.replace(/ /g, "").length === 18 ? nip : "", signature },
+    { role: "Pengajar", name: teacherName || blank }
+  ];
   const logoData = await loadLogoData(identity.logoUrl);
   const address = text(identity.schoolAddress);
   const header = { title: "PERANGKAT AJAR", schoolName: identity.schoolName, schoolAddress: /^[-–—]$/.test(address) ? "" : address, academicLine, logoData };
   const filename = cleanFilename(`Perangkat Ajar ${subjectName} ${className} ${academicYear}`) + `.${format}`;
-  const blob = format === "docx" ? await teachingWord(header, body, signers) : teachingPdf(header, body, signers);
+  const blob = format === "docx" ? await teachingWord(header, body, signers, cover) : teachingPdf(header, body, signers, cover);
   return { filename, blob };
 }
 
-async function teachingWord(header, body, signers) {
+async function teachingWord(header, body, signers, cover) {
   const { Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, Footer, PageNumber,
-    WidthType, BorderStyle, AlignmentType, TableLayoutType, HeadingLevel, PageOrientation } = await loadDocx();
+    WidthType, BorderStyle, AlignmentType, TableLayoutType, HeadingLevel, PageOrientation, LineRuleType } = await loadDocx();
   const center = AlignmentType.CENTER;
   const width = 16838 - 2 * 850; // A4 landscape, 15 mm side margins (twips).
   const borderless = noLines({ style: BorderStyle.NONE, size: 0, color: "FFFFFF" });
@@ -127,7 +204,7 @@ async function teachingWord(header, body, signers) {
   if (header.schoolAddress) children.push(para(header.schoolAddress, { alignment: center,
     shading: { fill: "E8E1C7" }, spacing: { after: 100 } }, { color: navy, size: 19 }));
   for (const block of body) {
-    if (block.heading) children.push(para(block.heading, { keepNext: true, keepLines: true,
+    if (block.heading) children.push(para(block.heading, { keepNext: true, keepLines: true, alignment: block.level === 2 || /Semester/i.test(block.heading) ? center : AlignmentType.LEFT,
       heading: block.level === 1 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } },
     { bold: true, color: navy, size: block.level === 1 ? 26 : 23 }));
     else if (block.paragraph) children.push(para(block.paragraph));
@@ -137,33 +214,60 @@ async function teachingWord(header, body, signers) {
       children.push(table(block.rows.map((row, index) => new TableRow({
         tableHeader: !index, cantSplit: !index,
         children: row.map((value, column) => cell([para(value, { keepNext: !index, widowControl: false, spacing: { after: 0 } },
-          { bold: !index, size: 21, color: index ? "182C43" : "FFFFFF" })], widths[column], {
+          { bold: !index, size: 24, color: index ? "182C43" : "FFFFFF" })], widths[column], {
           margins: { top: 80, bottom: 80, left: 110, right: 110 }, shading: { fill: !index ? navy : index % 2 ? "F1F5FA" : "FFFFFF" }
         }))
       })), widths));
     }
   }
   children.push(para(dateLine, { keepNext: true, alignment: AlignmentType.RIGHT, spacing: { before: 320, after: 180 } }),
-    table([new TableRow({ cantSplit: true, children: signers.map(([role, name]) => cell([
-      para(role, { alignment: center, keepNext: true, spacing: { after: 1150 } }), para(name, { alignment: center }, { bold: true })
-    ], width / 2)) })], [width / 2, width / 2], borderless));
+    table([new TableRow({ cantSplit: true, children: signers.map(({ role, name, nip, signature }) => {
+      const hasSignature = signers.some(signer => signer.signature);
+      const children = [para(role, { alignment: center, keepNext: true, spacing: { after: hasSignature ? 0 : 1150 } })];
+      if (hasSignature) children.push(new Paragraph({
+        alignment: center, keepNext: true, spacing: { line: 1150, lineRule: LineRuleType.EXACT, after: 0 },
+        children: signature ? [new ImageRun({ type: "png",
+          data: Uint8Array.from(atob(signature.png.split(",")[1]), character => character.charCodeAt(0)),
+          transformation: fitSignature(signature, 170, 55)
+        })] : []
+      }));
+      children.push(para(name, { alignment: center, keepNext: Boolean(nip) }, { bold: true }));
+      if (nip) children.push(para(`NIP ${nip}`, { alignment: center }, { size: 20 }));
+      return cell(children, width / 2);
+    }) })], [width / 2, width / 2], borderless));
   const footer = new Footer({ children: [new Paragraph({ alignment: center, children: [new TextRun({ size: 18, color: navy,
     children: ["Perangkat Ajar   •   Halaman ", PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] })] })] });
+  const coverChildren = [];
+  const coverText = (line, size, gap, color = navy, bold = false) => {
+    if (line) coverChildren.push(para(line, { alignment: center, spacing: { after: gap } }, { size, bold, color }));
+  };
+  if (cover.logo) coverChildren.push(new Paragraph({ alignment: center, spacing: { after: 220 },
+    children: [new ImageRun({ type: "png", data: Uint8Array.from(atob(cover.logo.split(",")[1]), c => c.charCodeAt(0)),
+      transformation: { width: 90, height: 90 } })] }));
+  coverText(cover.school, 28, 420, navy, true);
+  coverText("PERANGKAT AJAR", 56, 170, navy, true);
+  coverText("Panduan Mengajar & Penilaian", 32, 440, "795C25");
+  coverText(cover.subject, 38, 180, navy, true);
+  coverText(cover.context, 26, 120);
+  coverText(cover.year, 26, 0);
+  const pageSize = { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE };
   return Packer.toBlob(new Document({ styles: { default: { document: { run: { font: "Times New Roman", size: 23 },
-    paragraph: { spacing: { line: 290, after: 100 } } } } }, sections: [{ properties: { page: {
+    paragraph: { spacing: { line: 290, after: 100 } } } } }, sections: [
+    { properties: { page: { size: pageSize, margin: { top: 1650, bottom: 1100, left: 1200, right: 1200 } } }, children: coverChildren },
+    { properties: { page: {
     size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE },
     margin: { top: 740, bottom: 900, left: 850, right: 850, footer: 430 }
   } }, footers: { default: footer }, children }] }));
 }
 
-function teachingPdf(header, body, signers) {
+function teachingPdf(header, body, signers, cover) {
   const JsPdf = window.jspdf?.jsPDF;
   if (!JsPdf) throw new Error("jsPDF belum tersedia. Periksa koneksi lalu coba lagi.");
   const pdf = new JsPdf({ unit: "mm", format: "a4", orientation: "landscape", compress: true });
   const { margin, contentWidth: width, metadataTop } = drawLetterhead(pdf, { ...header, margin: 15, omitEmptyAddress: true });
   const bottom = pdf.internal.pageSize.getHeight() - 16;
   const pageTop = 13;
-  const height = 5.6;
+  const height = 6.4;
   let y = metadataTop + 2;
   const page = () => { pdf.addPage(); y = pageTop; };
   const ensure = needed => { if (y + needed > bottom) page(); };
@@ -211,7 +315,7 @@ function teachingPdf(header, body, signers) {
   }
   function renderTable({ rows, widths }) {
     const cols = widths.map(percent => width * percent / 100);
-    const split = (row, bold) => row.map((value, i) => wrap(value, cols[i] - 5, 10.5, bold));
+    const split = (row, bold) => row.map((value, i) => wrap(value, cols[i] - 5, 12, bold));
     const head = split(rows[0], true);
     const count = cells => Math.max(...cells.map(lines => lines.length));
     const rowHeight = cells => count(cells) * height + 4;
@@ -222,7 +326,7 @@ function teachingPdf(header, body, signers) {
         pdf.setFillColor(headerRow ? `#${navy}` : i ? "#FFFFFF" : "#F1F5FA");
         pdf.setDrawColor("#BACADA");
         pdf.rect(left, y, cols[i], h, "FD");
-        lines.forEach((line, j) => draw(line, left + 2.5, y + 2 + j * height, 10.5, headerRow, headerRow ? "#FFFFFF" : "#182C43"));
+        lines.forEach((line, j) => draw(line, left + 2.5, y + 2 + j * height, 12, headerRow, headerRow ? "#FFFFFF" : "#182C43"));
         left += cols[i];
       });
       y += h;
@@ -255,21 +359,54 @@ function teachingPdf(header, body, signers) {
     ensure(heading ? lines.length * step + 34 : Math.min(lines.length, 2) * step);
     lines.forEach((line, i) => {
       ensure(lines.length - i === 2 ? 2 * step : step);
-      draw(line, margin, y, size, heading, heading ? `#${navy}` : "#182C43");
+      const centered = heading && (block.level === 2 || /Semester/i.test(block.heading));
+      draw(line, margin + (centered ? width / 2 : 0), y, size, heading, heading ? `#${navy}` : "#182C43", centered ? "center" : "left");
       y += step;
     });
     y += 2;
   }
-  const names = signers.map(([, name]) => wrap(name, width / 2 - 8, 11, true));
-  ensure(46 + Math.max(...names.map(lines => lines.length)) * height);
+  const names = signers.map(({ name }) => wrap(name, width / 2 - 8, 11, true));
+  ensure(46 + Math.max(...names.map((lines, i) => lines.length + Number(Boolean(signers[i].nip)))) * height);
   draw(dateLine, margin + width / 2, y + 4, 11);
-  signers.forEach(([role], i) => {
+  signers.forEach(({ role, nip, signature }, i) => {
     const x = margin + (i + .5) * width / 2;
     draw(role, x, y + 13, 11, false, `#${navy}`, "center");
+    if (signature) {
+      const { width, height } = fitSignature(signature, 47, 19);
+      pdf.addImage(signature.png, "PNG", x - width / 2, y + 19 + (19 - height) / 2, width, height);
+    }
     names[i].forEach((line, j) => draw(line, x, y + 42 + j * height, 11, true, `#${navy}`, "center"));
+    if (nip) draw(`NIP ${nip}`, x, y + 42 + names[i].length * height, 10, false, `#${navy}`, "center");
   });
+  pdf.addPage();
+  const coverCenter = pdf.internal.pageSize.getWidth() / 2;
+  pdf.setDrawColor("#B19252");
+  pdf.setLineWidth(0.6);
+  pdf.line(coverCenter - 22, 24, coverCenter + 22, 24);
+  let coverY = 35;
+  if (cover.logo) {
+    const { width: logoWidth, height: logoHeight } = pdf.getImageProperties(cover.logo);
+    const scale = 28 / Math.max(logoWidth, logoHeight);
+    pdf.addImage(cover.logo, "PNG", coverCenter - logoWidth * scale / 2, coverY, logoWidth * scale, logoHeight * scale);
+    coverY += 33;
+  } else coverY += 12;
+  const coverText = (line, size, gap, color = `#${navy}`, bold = false) => {
+    if (!line) return;
+    for (const value of wrap(line, width - 30, size, bold)) {
+      draw(value, coverCenter, coverY, size, bold, color, "center");
+      coverY += size * 0.43 + 2;
+    }
+    coverY += gap;
+  };
+  coverText(cover.school, 15, 10, `#${navy}`, true);
+  coverText("PERANGKAT AJAR", 28, 1, `#${navy}`, true);
+  coverText("Panduan Mengajar & Penilaian", 16, 10, "#795C25");
+  coverText(cover.subject, 19, 4, `#${navy}`, true);
+  coverText(cover.context, 13, 2);
+  coverText(cover.year, 13, 0);
   const total = pdf.getNumberOfPages();
-  for (let i = 1; i <= total; i++) {
+  pdf.movePage(total, 1);
+  for (let i = 2; i <= total; i++) {
     pdf.setPage(i);
     draw(`Perangkat Ajar   •   Halaman ${i} / ${total}`, margin + width / 2, bottom + 8, 9, false, `#${navy}`, "center");
   }

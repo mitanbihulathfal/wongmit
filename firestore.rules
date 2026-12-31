@@ -233,14 +233,56 @@
 
       // Perangkat Ajar: Hasil Generate CP & TP & Pustaka Digital (tp_library_)
       match /teachingPlans/{planId} {
+        function reviewer() {
+          return isAdmin() || isHeadmaster();
+        }
+
+        // One revision slot per publication prevents competing approvals in one batch.
+        function matchesPublication(data, previous) {
+          return previous.libraryStatus == 'approved'
+            && previous.createdByUid == data.createdByUid
+            && previous.get('teacherId', '') == data.get('teacherId', '')
+            && previous.get('submittedByName', '') == data.get('submittedByName', '')
+            && previous.get('classId', '') == data.get('classId', '')
+            && previous.subjectId == data.subjectId
+            && previous.subjectName == data.subjectName
+            && previous.className == data.className
+            && previous.academicYear == data.academicYear
+            && previous.semesterScope == data.semesterScope
+            && previous.get('reviewedAt', previous.get('createdAt', null)) == data.previousVersion;
+        }
+
+        function validRevision(data, approving) {
+          let id = data.revisionOf;
+          let path = /databases/$(database)/documents/teachingPlans/$(id);
+          return id.matches('^tp_library_[^/]+') && planId == id + '_rev'
+            && matchesPublication(data, get(path).data)
+            && data.diff(get(path).data).affectedKeys().hasOnly([
+              'revisionOf', 'previousVersion', 'editedByUid', 'libraryStatus', 'cp', 'items', 'notes',
+              'createdAt', 'updatedAt', 'reviewedAt', 'reviewedByUid', 'reviewedByName'
+            ])
+            && (approving ? !existsAfter(path) : existsAfter(path));
+        }
+
+        function submitRevision(data) {
+          return data.libraryStatus == 'pending'
+            && data.editedByUid == request.auth.uid
+            && (data.createdByUid == request.auth.uid || reviewer())
+            && !data.keys().hasAny(['reviewedByUid', 'reviewedByName', 'reviewedAt'])
+            && validRevision(data, false);
+        }
+
         allow read: if activeUser();
 
         allow create: if activeUser()
-          && request.resource.data.createdByUid == request.auth.uid
           && !request.resource.data.keys().hasAny(['reviewedByUid', 'reviewedByName', 'reviewedAt'])
           && (
-            (!planId.matches('^tp_library_.*') && request.resource.data.get('libraryStatus', 'none') == 'none')
-            || (planId.matches('^tp_library_.*') && request.resource.data.libraryStatus == 'pending')
+            ('revisionOf' in request.resource.data && submitRevision(request.resource.data))
+            || (request.resource.data.createdByUid == request.auth.uid
+              && !request.resource.data.keys().hasAny(['revisionOf', 'editedByUid', 'previousVersion'])
+              && ((!planId.matches('^tp_library_.*') && request.resource.data.get('libraryStatus', 'none') == 'none')
+                || (planId.matches('^tp_library_.*') && !planId.matches('.*_rev$')
+                  && request.resource.data.libraryStatus == 'pending')))
           );
 
         allow update: if activeUser()
@@ -255,15 +297,22 @@
                 && !request.resource.data.diff(resource.data).affectedKeys()
                   .hasAny(['reviewedByUid', 'reviewedByName', 'reviewedAt']))
               || (planId.matches('^tp_library_.*')
+                && !('revisionOf' in resource.data)
                 && resource.data.libraryStatus == 'rejected'
                 && request.resource.data.libraryStatus == 'pending'
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['libraryStatus', 'updatedAt']))
             ))
-            || ((isAdmin() || isHeadmaster())
+            || (planId.matches('^tp_library_.*') && 'revisionOf' in resource.data && resource.data.libraryStatus == 'rejected'
+              && submitRevision(request.resource.data))
+            || (reviewer()
               && planId.matches('^tp_library_.*')
               && resource.data.libraryStatus == 'pending'
               && request.resource.data.libraryStatus in ['approved', 'rejected']
               && request.resource.data.reviewedByUid == request.auth.uid
+              && (request.resource.data.libraryStatus != 'approved'
+                || !('subjectId' in resource.data) || request.resource.data.reviewedAt == request.time)
+              && (!('revisionOf' in resource.data) || request.resource.data.libraryStatus == 'rejected'
+                || validRevision(resource.data, true))
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'libraryStatus', 'reviewedByUid', 'reviewedByName', 'reviewedAt', 'updatedAt'
               ]))

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 1 Januari 2027 — Sprint 3.2 · Rilis produksi
+
+- Hotfix Pustaka memakai logo bawaan saat logo sekolah tidak tersedia atau gagal dimuat. DOCX/PDF mencantumkan pengaju asli, nama Kepala Madrasah, serta NIP dan tanda tangan jika tersedia.
+- Footer detail Pustaka pada HP menampilkan ikon unduh berlabel DOCX dan PDF dalam satu baris dengan Edit dan Hapus sesuai hak akses.
+
+- Panel Acuan TP/CP diringkas dan pemilih acuan tiap semester dipindahkan ke Lihat / Edit TP/CP. Filter kelas/mapel dan tombol Daftar Bab diringkas untuk HP.
+- Cover Pustaka memakai logo sekolah dan warna kelompok mapel. Dokumen Perangkat Ajar menambahkan satu halaman cover A4 landscape berdasarkan metadata yang tersedia.
+- Pustaka Digital menyatukan buku dan perangkat ajar terbit dalam Koleksi. Sampul menggunakan identitas sekolah. Pengguna bisa memilih Square atau List, melihat detail, dan mengunduh DOCX/PDF.
+- Pengaju dan peninjau dapat mengajukan revisi terpisah. Persetujuan mengganti versi lama secara atomik. Admin dan Kepala Madrasah dapat menghapus salinan publikasi setelah konfirmasi.
+- Input Nilai menampilkan P1, P2, dan seterusnya dengan keterangan interaktif. Panel Input Nilai Sekaligus memuat pemilih pertemuan dan opsi Ganti semua.
+- DOCX dan PDF memakai isi tabel 12 pt serta judul semester, bab, dan panduan rata tengah.
+
 Seluruh perubahan proyek WONG MIT dicatat pada dokumen ini.
 
 Prinsip:

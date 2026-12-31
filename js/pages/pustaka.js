@@ -3,7 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
+  getDocs, getDoc, runTransaction,
   query,
   serverTimestamp,
   updateDoc,
@@ -11,6 +11,10 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { auth, db } from "../firebase-init.js";
+
+import { publishedSections, createTeachingDocument, teachingClassLine } from "../teaching-export.js";
+import { loadLogoData } from "../pdf-export.js";
+import { chapterEditor, gradeFromClassName, phaseFromGrade } from "./penilaian.js";
 
 const CATEGORIES = [
   "PAI & B. Arab (Kemenag)",
@@ -125,28 +129,49 @@ function bookIcon() {
   return '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v2H3z"/></svg>';
 }
 
-function teachingCard(snapshot, pending) {
-  // libraryPlanText menyimpan referensi dan panduan per bab sebagai teks di notes.
-  const { subjectName, className, academicYear, semesterScope, cp, sourceTitle, items, notes } = snapshot.data();
-  const text = value => typeof value === "string" ? escapeHtml(value.trim()) : "";
-  const chapters = Array.isArray(items) ? items.filter(Boolean) : [];
-  return `<article class="assessment-panel library-plan">
-    <h2>${text(subjectName) || "Perangkat Ajar"} · Kelas ${text(className) || "–"}</h2>
-    <p>${text(semesterScope)} · ${text(academicYear)}</p>
-    <details><summary>${pending ? "Tinjau" : "Lihat perangkat ajar"}</summary>
-      <h3>Capaian Pembelajaran (CP)</h3><p>${text(cp) || "Belum diisi."}</p>
-      ${chapters.map(item => `<h3>${text(item.semester)} · ${text(item.chapterTitle)}</h3>
-        <p><strong>TP:</strong> ${text(item.tp) || "Belum diisi."}</p>
-        <p><strong>IKTP:</strong> ${text(item.iktp) || "Belum diisi."}</p>`).join("")}
-      <h3>Referensi dan panduan mengajar</h3>
-      ${text(sourceTitle) ? `<p>${text(sourceTitle)}</p>` : ""}
-      <p>${text(notes) || "Panduan belum tersedia."}</p>
-      ${pending ? `<div class="master-action-group" data-submission="${escapeHtml(snapshot.id)}">
-        <button class="master-primary-button" type="button" data-review="approved">Setujui</button>
-        <button class="master-secondary-button digital-book-delete" type="button" data-review="rejected">Tolak</button>
-      </div>` : ""}
-    </details>
-  </article>`;
+function planCard({ id, plan }, school, pending, subjects) {
+  const subject = String(plan.subjectName || "Perangkat Ajar");
+  const group = subjects.get(plan.subjectId) || subjects.get(subject.trim().toLowerCase());
+  const coverGroup = group === "PAI" || (!group && /\b(pai|arab|fikih|fiqih|akidah|akhlak|hadis|hadits|ski)\b|qur.an|sejarah kebudayaan islam/i.test(subject))
+    ? "pai" : group === "Mulok" || (!group && /mulok|muatan lokal/i.test(subject)) ? "mulok" : "umum";
+  const logo = school.resolvedLogo;
+  const classLine = teachingClassLine({ ...plan, phase: plan.phase || phaseFromGrade(gradeFromClassName(plan.className)) });
+  return `<article class="digital-book-card">
+    <div class="plan-cover plan-cover--${coverGroup}">
+      <small class="plan-cover-brand">WONG MIT</small>
+      ${logo ? `<img alt="Logo madrasah" src="${escapeHtml(logo)}"><span class="plan-cover-emblem" hidden>WM</span>` : '<span class="plan-cover-emblem" aria-hidden="true">WM</span>'}
+      <span class="plan-cover-label">PERANGKAT AJAR</span>
+      <strong>${escapeHtml(subject)}</strong>
+      ${classLine ? `<span>${escapeHtml(classLine)}</span>` : ""}
+      ${school.name ? `<small>${escapeHtml(school.name)}</small>` : ""}
+      ${plan.academicYear ? `<small>Tahun Ajaran ${escapeHtml(plan.academicYear)}</small>` : ""}
+    </div>
+    <div class="digital-book-content"><span class="digital-book-category">CP / TP / Panduan</span>
+      <h2>${escapeHtml(subject)} · ${escapeHtml(plan.className)}</h2>
+      <p class="digital-book-meta">${escapeHtml(plan.semesterScope)} · ${escapeHtml(plan.academicYear)}</p>
+      <p class="digital-book-type">Perangkat Ajar${pending && plan.revisionOf ? " · Revisi" : ""}</p>
+      <button class="master-primary-button" data-open-plan="${escapeHtml(id)}">${pending ? "Tinjau" : "Lihat"}</button>
+    </div></article>`;
+}
+
+function detailBlocks(plan) {
+  return publishedSections(plan).map(block => {
+    if (block.heading) return `<h3 class="${block.term ? (String(block.term).includes("2") ? "term-two" : "term-one") : ""}">${escapeHtml(block.heading)}</h3>`;
+    if (block.paragraph) return `<p>${escapeHtml(block.paragraph)}</p>`;
+    const [titles, ...rows] = block.rows;
+    if (titles.length === 2) return `<div class="plan-objectives">${titles.map((title, i) =>
+      `<section><b>${title}</b><p>${escapeHtml(rows[0][i])}</p></section>`).join("")}</div>`;
+    return rows.map(([label, type, guide]) => `<section class="plan-guide"><b>${escapeHtml(label)}</b>
+      ${type ? `<span class="assessment-stage-type assessment-stage-type--${type.toLowerCase() === "sumatif" ? "sumatif" : "formatif"}">${escapeHtml(type)}</span>` : ""}
+      <p>${escapeHtml(guide)}</p></section>`).join("");
+  }).join("");
+}
+
+function revisionFields(plan) {
+  return `<h3>Edit TP/CP · Revisi Pustaka</h3><label>Capaian Pembelajaran<textarea name="cp">${escapeHtml(plan.cp)}</textarea></label>
+    ${plan.items.map((item, i) => `<section class="tp-item-card"><h3>${escapeHtml(item.semester)}</h3>
+      ${chapterEditor(item, i, true)}</section>`).join("")}
+    <label>Referensi dan panduan per pertemuan<textarea rows="12" name="notes">${escapeHtml(plan.notes)}</textarea></label>`;
 }
 
 export function renderPustaka(profile) {
@@ -162,25 +187,24 @@ export function renderPustaka(profile) {
         ${canManage ? '<div class="master-action-group"><button class="master-primary-button" type="button" data-digital-book-action="add">＋ Tambah Buku</button><button class="master-secondary-button" type="button" data-digital-book-action="open-import">Impor Massal</button></div>' : ""}
       </div>
       <nav class="assessment-tabs library-tabs" aria-label="Koleksi pustaka">
-        <button type="button" class="assessment-tab is-active" data-library-tab="books" aria-pressed="true">Buku</button>
-        <button type="button" class="assessment-tab" data-library-tab="approved" aria-pressed="false">Perangkat Ajar</button>
+        <button type="button" class="assessment-tab is-active" data-library-tab="books" aria-pressed="true">Koleksi</button>
         ${canManage ? '<button type="button" class="assessment-tab" data-library-tab="pending" aria-pressed="false">Pengajuan</button>' : ""}
       </nav>
       <div id="libraryBooks">
       <div class="master-toolbar digital-library-toolbar">
-        <label class="master-search"><span class="sr-only">Cari buku digital</span><input id="digitalBookSearch" type="search" placeholder="Cari judul, mapel, atau kategori..." autocomplete="off"></label>
+        <label class="master-search"><span class="sr-only">Cari koleksi</span><input id="digitalBookSearch" type="search" placeholder="Cari judul, mapel, atau kategori..." autocomplete="off"></label>
         <label class="master-filter digital-library-category-filter"><span>Kategori</span><select id="digitalBookCategoryFilter"><option value="">Semua kategori</option>${categoryOptions}</select></label>
         <label class="master-filter"><span>Kelas</span><select id="digitalBookGradeFilter"><option value="">Semua kelas</option>${gradeOptions}</select></label>
-        <label class="master-filter"><span>Jenis</span><select id="digitalBookTypeFilter"><option value="">Semua jenis</option>${typeOptions}</select></label>
+        <label class="master-filter"><span>Jenis</span><select id="digitalBookTypeFilter"><option value="">Semua jenis</option>${typeOptions}<option>Perangkat Ajar</option></select></label>
+        <details id="libraryLayout"><summary aria-label="Tata letak koleksi">☰</summary><div>
+          <button data-view="square">▦ Square Layout</button><button data-view="list">☷ List Layout</button></div></details>
         <span id="digitalBookCount" class="master-count">Memuat buku...</span>
       </div>
       <div id="digitalBookGrid" class="digital-book-grid"><div class="master-empty">Memuat pustaka digital...</div></div>
       <p id="digitalBookStatus" class="master-status" role="status" aria-live="polite"></p>
       </div>
-      <div id="libraryTeaching" hidden>
-        <p class="master-status" role="status"></p>
-        <div id="libraryPlans"></div>
-      </div>
+      <p id="planStatus" role="status"></p>
+      <dialog id="planDetail"></dialog>
     </section>
     ${canManage ? `<dialog id="digitalBookDialog" class="master-dialog master-dialog-wide">
       <form id="digitalBookForm" class="master-dialog-form">
@@ -213,81 +237,32 @@ export function renderPustaka(profile) {
     </dialog>` : ""}`;
 }
 
-function initTeachingTabs(profile, canManage) {
-  const page = document.querySelector(".digital-library-page");
-  const books = page.querySelector("#libraryBooks");
-  const bookActions = page.querySelector(".master-page-header .master-action-group");
-  const panel = page.querySelector("#libraryTeaching");
-  const status = panel.querySelector(".master-status");
-  const list = panel.querySelector("#libraryPlans");
-  const tabs = page.querySelectorAll("[data-library-tab]");
-  let active = "books";
-  let revision = 0;
+export async function publicationTeacherName(plan) {
+  const ownerUid = typeof plan.createdByUid === "string" ? plan.createdByUid.trim() : "";
+  const teacherId = typeof plan.teacherId === "string" ? plan.teacherId.trim() : "";
+  const originalName = typeof plan.submittedByName === "string" ? plan.submittedByName.trim() : "";
+  if (originalName && originalName !== teacherId && originalName !== ownerUid) return originalName;
 
-  tabs.forEach(tab => tab.addEventListener("click", async () => {
-    const next = tab.dataset.libraryTab;
-    if (next !== "books" && next !== "approved" && !(canManage && next === "pending")) return;
-    active = next;
-    const current = ++revision;
-    tabs.forEach(item => {
-      item.classList.toggle("is-active", item === tab);
-      item.setAttribute("aria-pressed", String(item === tab));
-    });
-    books.hidden = active !== "books";
-    if (bookActions) bookActions.hidden = books.hidden;
-    panel.hidden = !books.hidden;
-    list.replaceChildren();
-    if (panel.hidden) return;
-    status.textContent = "Memuat perangkat ajar…";
+  if (teacherId && !teacherId.includes("/")) {
     try {
-      const result = await getDocs(query(collection(db, "teachingPlans"), where("libraryStatus", "==", next)));
-      if (current !== revision) return;
-      const plans = result.docs.filter(item => item.id.startsWith("tp_library_") && item.data().libraryStatus === next);
-      list.innerHTML = plans.map(item => teachingCard(item, next === "pending")).join("");
-      status.textContent = plans.length ? "" : next === "pending" ? "Tidak ada pengajuan yang menunggu tinjauan." : "Belum ada perangkat ajar yang disetujui.";
-    } catch {
-      if (current === revision) status.textContent = "Gagal memuat perangkat ajar. Pilih kembali tab untuk mencoba lagi.";
-    }
-  }));
-
-  if (!canManage) return;
-  list.addEventListener("click", async event => {
-    const button = event.target.closest("[data-review]");
-    if (!button || button.disabled || active !== "pending") return;
-    const group = button.closest("[data-submission]");
-    const id = group.dataset.submission;
-    const libraryStatus = button.dataset.review;
-    const uid = auth.currentUser?.uid;
-    if (!uid || uid !== (profile.uid || profile.id)) {
-      status.textContent = "Sesi berubah. Silakan masuk kembali.";
-      return;
-    }
-    if (!id.startsWith("tp_library_") || !["approved", "rejected"].includes(libraryStatus)) return;
-    const card = group.closest("article");
-    if (!window.confirm(`${button.textContent} pengajuan “${card.querySelector("h2").textContent}”?`)) return;
-    const buttons = group.querySelectorAll("button");
-    buttons.forEach(item => { item.disabled = true; });
-    const current = revision;
+      const teacher = (await getDoc(doc(db, "teachers", teacherId))).data();
+      if ((!teacher?.uid || teacher.uid === ownerUid) && typeof teacher?.name === "string" && teacher.name.trim()) {
+        return teacher.name.trim();
+      }
+    } catch { /* Try the owner's UID if a legacy teacher ID cannot be read. */ }
+  }
+  if (ownerUid) {
     try {
-      await updateDoc(doc(db, "teachingPlans", id), {
-        libraryStatus, reviewedByUid: uid, reviewedByName: profile.displayName || profile.name || "Peninjau",
-        reviewedAt: serverTimestamp(), updatedAt: serverTimestamp()
-      });
-      if (current !== revision) return;
-      card.remove();
-      status.textContent = libraryStatus === "approved" ? "Pengajuan disetujui dan tersedia di Perangkat Ajar." : "Pengajuan ditolak.";
-      if (!list.childElementCount) status.textContent += " Tidak ada pengajuan lain.";
-    } catch {
-      if (current === revision) status.textContent = "Keputusan gagal disimpan. Muat ulang tab Pengajuan untuk memeriksa status dan akses Anda.";
-    } finally {
-      buttons.forEach(item => { item.disabled = false; });
-    }
-  });
+      const { docs } = await getDocs(query(collection(db, "teachers"), where("uid", "==", ownerUid)));
+      const names = new Set(docs.map(item => item.data().name?.trim()).filter(Boolean));
+      if (names.size === 1) return [...names][0];
+    } catch { /* Leave the name blank if ownership cannot be resolved. */ }
+  }
+  return "";
 }
 
 export function initPustaka(profile) {
   const canManage = canManageBooks(profile);
-  initTeachingTabs(profile, canManage);
   const grid = document.querySelector("#digitalBookGrid");
   const searchInput = document.querySelector("#digitalBookSearch");
   const categoryFilter = document.querySelector("#digitalBookCategoryFilter");
@@ -305,6 +280,185 @@ export function initPustaka(profile) {
   const importButton = canManage ? document.querySelector("#digitalBookImportButton") : null;
   let books = [];
 
+  const page = grid.closest(".digital-library-page");
+  const detail = page.querySelector("#planDetail");
+  const layout = page.querySelector("#libraryLayout");
+  const layoutKey = "wongmit.library." + auth.currentUser.uid;
+  let school = {};
+  const schoolReady = getDoc(doc(db, "settings", "school"))
+    .then(snapshot => snapshot.data() || {})
+    .catch(() => ({}))
+    .then(async settings => ({ ...settings, resolvedLogo: await loadLogoData(settings.schoolLogoDataUrl) }));
+  const subjects = new Map();
+  let plans = [];
+  let pending = false;
+  let request = 0;
+  let view = matchMedia("(max-width: 640px)").matches ? "list" : "square";
+  try { view = localStorage.getItem(layoutKey) || view; } catch {}
+  function setLayout(value) {
+    grid.dataset.layout = value === "list" ? "list" : "square";
+    for (const button of layout.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", button.dataset.view === grid.dataset.layout);
+    }
+    layout.open = false;
+  }
+  setLayout(view);
+  layout.onclick = event => {
+    const button = event.target.closest("[data-view]");
+    if (!button) return;
+    setLayout(button.dataset.view);
+    try { localStorage.setItem(layoutKey, grid.dataset.layout); } catch {}
+  };
+  layout.onfocusout = event => { if (!layout.contains(event.relatedTarget)) layout.open = false; };
+  layout.onkeydown = event => { if (event.key === "Escape") layout.open = false; };
+
+  async function loadPlans() {
+    const token = ++request;
+    const status = pending ? "pending" : "approved";
+    plans = [];
+    renderBooks();
+    const message = page.querySelector("#planStatus");
+    message.textContent = "Memuat perangkat ajar…";
+    try {
+      const result = await getDocs(query(collection(db, "teachingPlans"), where("libraryStatus", "==", status)));
+      if (token !== request) return;
+      plans = result.docs.filter(item => item.id.startsWith("tp_library_") && item.data().libraryStatus === status)
+        .map(item => {
+          const plan = item.data();
+          return { id: item.id, plan, title: String(plan.subjectName || "Perangkat Ajar"),
+            subject: [plan.className, plan.semesterScope, plan.academicYear, plan.submittedByName].join(" "),
+            category: "CP / TP / Panduan", grade: String(gradeFromClassName(plan.className) || "Semua Kelas"), bookType: "Perangkat Ajar" };
+        });
+      message.textContent = "";
+      renderBooks();
+    } catch { if (token === request) message.textContent = "Perangkat ajar gagal dimuat. Coba buka kembali tab ini."; }
+  }
+
+  for (const tab of page.querySelectorAll("[data-library-tab]")) tab.onclick = () => {
+    pending = canManage && tab.dataset.libraryTab === "pending";
+    for (const item of page.querySelectorAll("[data-library-tab]")) {
+      item.classList.toggle("is-active", item === tab);
+      item.setAttribute("aria-pressed", item === tab);
+    }
+    for (const item of page.querySelectorAll(".master-page-header .master-action-group, .digital-library-toolbar label")) item.hidden = pending;
+    loadPlans();
+  };
+
+  function openPlan({ id, plan }, editing = false) {
+    const uid = auth.currentUser.uid;
+    const canEdit = (canManage || uid === plan.createdByUid) && Array.isArray(plan.items);
+    const reviewing = plan.libraryStatus === "pending";
+    const action = (name, title) => `<button type="button" class="master-secondary-button" data-plan-action="${name}">${title}</button>`;
+    const download = (format) => {
+      const label = format.toUpperCase();
+      return `<button type="button" class="master-secondary-button" data-plan-action="${format}" aria-label="Download ${label}" title="Download ${label}">
+        <span class="plan-download-desktop">Download ${label}</span>
+        <span class="plan-download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>${label}</span>
+      </button>`;
+    };
+    detail.innerHTML = `<form><header><div><small>${escapeHtml(plan.academicYear)} · ${escapeHtml(plan.semesterScope)}</small>
+      <h2>${escapeHtml(plan.subjectName)} · Kelas ${escapeHtml(plan.className)}</h2>
+      <p>Pengaju · ${escapeHtml(plan.submittedByName || plan.teacherId || plan.createdByUid)}</p>
+      ${plan.editedByUid ? `<p>Editor · ${escapeHtml(plan.editedByUid)}</p>` : ""}</div>${action("close","Tutup")}</header>
+      <div class="plan-body">${editing ? revisionFields(plan) : detailBlocks(plan)}</div>
+      <footer${!editing && !reviewing ? ' class="plan-publication-actions"' : ""}><span role="status"></span>${editing ? action("submit","Ajukan revisi") : reviewing && canManage ?
+        action("approved","Setujui") + action("rejected","Tolak") :
+        download("docx") + download("pdf") +
+        (canEdit ? action("edit","Edit") : "") + (canManage ? action("delete","Hapus") : "")}</footer></form>`;
+    if (!detail.open) detail.showModal();
+    const form = detail.querySelector("form");
+    form.onsubmit = event => event.preventDefault();
+    form.onclick = async event => {
+      const op = event.target.closest("[data-plan-action]")?.dataset.planAction;
+      if (!op || form.inert) return;
+      if (op === "close") return detail.close();
+      if (op === "edit" && canEdit) return openPlan({ id, plan }, true);
+      if (["approved","rejected"].includes(op) && !confirm(op === "approved" ?
+        "Setujui dan terbitkan perangkat ajar ini?" : "Tolak pengajuan perangkat ajar ini?")) return;
+      if (op === "delete" && !confirm("Hapus salinan publikasi ini dari Pustaka Digital?")) return;
+      const notice = form.querySelector('[role="status"]');
+      form.inert = true;
+      try {
+        if (["docx","pdf"].includes(op)) {
+          const [settings, teacherName] = await Promise.all([schoolReady, publicationTeacherName(plan)]);
+          const identity = { className: plan.className, subjectName: plan.subjectName, academicYear: plan.academicYear,
+            teacherName, headmasterName: settings.headmasterName?.trim() || settings.principalName?.trim(),
+            headmasterNip: settings.principalNip, headmasterSignatureDataUrl: settings.headmasterSignatureDataUrl,
+            phase: plan.phase || phaseFromGrade(gradeFromClassName(plan.className)), semesterScope: plan.semesterScope,
+            coverSchoolName: settings.name || "", coverLogoUrl: settings.resolvedLogo || "",
+            schoolName: settings.name || "Madrasah", schoolAddress: settings.address, logoUrl: settings.resolvedLogo };
+          const { blob, filename } = await createTeachingDocument(op, identity, publishedSections(plan));
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = filename;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          return;
+        }
+        const ref = doc(db, "teachingPlans", id);
+        await runTransaction(db, async tx => {
+          const current = (await tx.get(ref)).data();
+          if (!current || JSON.stringify(current) !== JSON.stringify(plan)) throw Error("Versi berubah. Buka ulang koleksi.");
+          if (op === "delete" && canManage && !reviewing) return tx.delete(ref);
+          if (op === "submit" && canEdit && !reviewing) {
+            const slot = doc(db, "teachingPlans", id + "_rev");
+            const prior = (await tx.get(slot)).data();
+            if (prior && prior.libraryStatus !== "rejected") throw Error("Revisi sudah menunggu persetujuan.");
+            const { reviewedAt, reviewedByName, reviewedByUid, ...copy } = plan;
+            const items = plan.items.map(item => ({ ...item }));
+            for (const field of form.querySelectorAll("[data-plan-field]")) {
+              if (!field.value.trim() && field.dataset.planField === "chapterTitle") throw Error("Lengkapi judul bab.");
+              items[field.dataset.index][field.dataset.planField] = field.value;
+            }
+            let notes = form.elements.notes.value;
+            plan.items.forEach((item, i) => {
+              notes = notes.replace(item.semester + " · " + item.chapterTitle + "\n", () => item.semester + " · " + items[i].chapterTitle + "\n");
+            });
+            tx.set(slot, { ...copy, items, notes, cp: form.elements.cp.value, revisionOf: id, previousVersion: reviewedAt ?? plan.createdAt ?? null,
+              editedByUid: uid, libraryStatus: "pending", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          } else if (canManage && reviewing && ["approved","rejected"].includes(op)) {
+            if (op === "approved" && plan.revisionOf) {
+              if (!/^tp_library_[^/]+$/.test(plan.revisionOf) || id !== plan.revisionOf + "_rev")
+                throw Error("Hubungan revisi tidak valid.");
+              const base = doc(db, "teachingPlans", plan.revisionOf);
+              const old = (await tx.get(base)).data();
+              if (old?.libraryStatus !== "approved" || old.createdByUid !== plan.createdByUid ||
+                  JSON.stringify(old.reviewedAt ?? old.createdAt ?? null) !== JSON.stringify(plan.previousVersion))
+                throw Error("Revisi kedaluwarsa. Versi asal sudah diganti atau dihapus.");
+              tx.delete(base);
+            }
+            tx.update(ref, { libraryStatus: op, reviewedByUid: uid, reviewedByName: profile.displayName || profile.name || "Peninjau",
+              reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          }
+        });
+        detail.close();
+        await loadPlans();
+        setStatus(op === "submit" ? "Revisi diajukan. Versi terbit tetap tersedia." : "Pustaka diperbarui.");
+      } catch (error) { notice.textContent = error.message || "Tindakan gagal."; }
+      finally { form.inert = false; }
+    };
+  }
+
+  grid.addEventListener("click", event => {
+    const selectedId = event.target.closest("[data-open-plan]")?.dataset.openPlan;
+    const selected = plans.find(item => item.id === selectedId);
+    if (selected) openPlan(selected);
+  });
+  schoolReady.then(settings => {
+    school = settings;
+    renderBooks();
+  }).catch(() => setStatus("Identitas sekolah gagal dimuat.", true));
+
+  getDocs(collection(db, "subjects")).then(snapshot => {
+    for (const item of snapshot.docs) {
+      const { name, group } = item.data();
+      if (!group) continue;
+      subjects.set(item.id, group);
+      if (name) subjects.set(name.trim().toLowerCase(), group);
+    }
+    renderBooks();
+  }).catch(() => { /* Covers retain their subject-name or default color. */ });
+
   function setStatus(message, isError = false) {
     statusLabel.textContent = message;
     statusLabel.classList.toggle("is-error", isError);
@@ -312,22 +466,22 @@ export function initPustaka(profile) {
 
   function renderBooks() {
     const keyword = searchInput.value.trim().toLocaleLowerCase("id");
-    const filtered = books.filter((book) => {
+    const filtered = (pending ? [...plans] : [...books, ...plans]).filter((book) => {
       const matchesKeyword = [book.title, book.subject, book.category, book.bookType, book.grade]
         .join(" ").toLocaleLowerCase("id").includes(keyword);
-      return matchesKeyword
+      return pending || matchesKeyword
         && (!categoryFilter.value || book.category === categoryFilter.value)
         && (!gradeFilter.value || book.grade === gradeFilter.value)
         && (!typeFilter.value || book.bookType === typeFilter.value);
     }).sort((a, b) => a.title.localeCompare(b.title, "id", { sensitivity: "base" }));
 
-    countLabel.textContent = `${filtered.length} buku`;
+    countLabel.textContent = `${filtered.length} ${pending ? "pengajuan" : "koleksi"}`;
     if (!filtered.length) {
-      grid.innerHTML = `<div class="master-empty digital-book-empty">${books.length ? "Tidak ada buku yang sesuai dengan filter." : "Belum ada buku di pustaka digital."}</div>`;
+      grid.innerHTML = `<div class="master-empty digital-book-empty">${pending ? "Belum ada pengajuan." : "Tidak ada koleksi yang sesuai."}</div>`;
       return;
     }
 
-    grid.innerHTML = filtered.map((book) => `<article class="digital-book-card">
+    grid.innerHTML = filtered.map((book) => book.plan ? planCard(book, school, pending, subjects) : `<article class="digital-book-card">
       <div class="digital-book-cover">${book.coverUrl
         ? `<img src="${escapeHtml(book.coverUrl)}" alt="Cover ${escapeHtml(book.title)}" loading="lazy" decoding="async"><span class="digital-book-cover-fallback" hidden>${bookIcon()}</span>`
         : bookIcon()}</div>
@@ -383,7 +537,7 @@ export function initPustaka(profile) {
       setStatus("");
       return true;
     } catch (error) {
-      grid.innerHTML = '<div class="master-empty digital-book-empty">Pustaka digital gagal dimuat. Periksa koneksi dan akses Firestore.</div>';
+      renderBooks();
       setStatus("Buku digital gagal dimuat. Periksa koneksi dan akses Firestore.", true);
       console.error(error);
       return false;
@@ -591,7 +745,7 @@ export function initPustaka(profile) {
   typeFilter.addEventListener("change", renderBooks);
   grid.addEventListener("error", (event) => {
     const image = event.target;
-    if (!(image instanceof HTMLImageElement) || !image.matches(".digital-book-cover img")) return;
+    if (!(image instanceof HTMLImageElement) || !image.matches(".digital-book-cover img, .plan-cover img")) return;
     const fallback = image.nextElementSibling;
     image.hidden = true;
     if (fallback instanceof HTMLElement) fallback.hidden = false;
@@ -644,4 +798,5 @@ export function initPustaka(profile) {
     });
   }
   loadBooks();
+  loadPlans();
 }

@@ -1,6 +1,21 @@
 # WONG MIT v2 - PROJECT STATUS
 
-## Checkpoint aktif 1 Januari 2027 — Sprint 3.1 · Rilis produksi
+## Checkpoint aktif 1 Januari 2027 — Sprint 3.2 · Rilis produksi
+
+- Target rilis frontend `mitanbihulathfal/wongmit` pada branch `main`. Acuan rollback frontend adalah `6baef1948513a37f76b0ea63d08da647d72cebe4`.
+- Pengguna mengonfirmasi Firestore Rules Sprint 3.2 sudah aktif pada proyek produksi `wongmit-app` dan menyetujui hasil pengujian lokal. Rilis Git menyertakan salinan Rules yang sudah diuji.
+- Hotfix Pustaka mencakup logo cadangan untuk kedua tata letak katalog serta cover dan kop unduhan, identitas guru pengaju asli dan tanda tangan Kepala Madrasah pada DOCX/PDF, serta footer modal yang ringkas di HP.
+
+- Finalisasi visual Tab 1 merangkum Acuan TP/CP dan memindahkan pemilih acuan tiap semester ke panel Lihat / Edit TP/CP. Kelas dan Mapel sejajar pada HP. Tambah Bab Manual, Unduh, dan Ajukan tetap tersedia dalam satu baris.
+- Cover vertikal Pustaka memakai identitas sekolah dan kelompok pada master Mapel. Ekspor pribadi dan Pustaka menempatkan cover A4 landscape sebelum kop dan isi akademik. Pustaka memakai `assets/logo-sekolah.png` ketika logo pengaturan kosong atau gagal dimuat.
+- Pengujian finalisasi mencakup 10 kombinasi viewport/tema di Chrome dengan data contoh, 280 tes regresi Node, serta empat kombinasi ekspor pribadi/Pustaka dengan dan tanpa logo. PDF diperiksa dengan PDF.js dan DOCX melalui XML. Rendering Microsoft Word dan UAT produksi belum diperiksa.
+
+- Basis produksi `6baef194`. Koleksi menampilkan buku dan salinan `tp_library_` yang disetujui, dengan pencarian dan filter bersama. Preferensi Square/List disimpan per pengguna di browser.
+- Edit TP/CP dari Pustaka hanya menulis salinan revisi. Satu versi terbit memiliki satu slot revisi `<id>_rev`. Setelah penolakan, slot dapat dipakai kembali. `revisionOf` dan `previousVersion` menunjuk versi asal. `editedByUid` mencatat editor, sedangkan kepemilikan tetap pada pengaju. Peninjau menyetujui revisi dan menghapus versi asal dalam satu transaksi.
+- Regresi Node 280/280. Firestore Emulator 1.23.0, JDK 25, proyek `demo-wongmit` lulus 10/10 skenario termasuk penolakan transaksi salah sasaran dan pemeriksaan nilai 0 serta tahapan pribadi. Chrome headless dengan data contoh lulus 10 kombinasi lebar layar dan tema (320, 360, 768, 1024, 1280 piksel). Sentuhan disimulasikan.
+- Sampel PDF pribadi 15 halaman dan publikasi 14 halaman diperiksa dengan PDF.js. Struktur DOCX diperiksa melalui XML. Tampilan cetak fisik dan UAT produksi belum diverifikasi.
+
+## Riwayat 1 Januari 2027 — Sprint 3.1 · Rilis produksi
 - Target frontend `mitanbihulathfal/wongmit` pada branch `main`. Untuk rollback frontend, enam aset Pages diperiksa dan cocok dengan commit produksi sebelumnya `3c51c5218382a8ae57df0cd2df0feab60ddcec8b`.
 - Publikasi Rules produksi `wongmit-app` melalui Firebase Console masih diperlukan karena Firebase CLI belum terautentikasi. Sebelum memilih **Publish**, catat versi atau waktu publikasi aktif dan simpan salinan Rules yang sedang berlaku untuk rollback. Gunakan isi `firestore.rules` dari commit rilis pada database `(default)`. UAT produksi menunggu publikasi Rules dan verifikasi bahwa Pages menyajikan aset rilis.
 - Pemilik dapat mengedit acuan pribadi lama berstatus `approved` dengan mempertahankan status atau mengembalikannya ke `pending`. Hanya salinan `tp_library_` yang dapat ditinjau Admin/Kepala Madrasah. Guru pemilik tetap tidak dapat mengubah atau menghapus salinan yang disetujui.

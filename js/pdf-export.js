@@ -21,10 +21,10 @@ function fitText(doc, text, x, y, width, options = {}) {
   doc.text(value, x, y, options.textOptions || {});
 }
 
-export async function loadLogoData(source) {
+export async function loadLogoData(source, { fallback = true } = {}) {
   const sources = [...new Set([
     source ? new URL(source, document.baseURI).href : "",
-    new URL("./assets/logo-sekolah.png", document.baseURI).href
+    fallback ? new URL("./assets/logo-sekolah.png", document.baseURI).href : ""
   ].filter(Boolean))];
 
   for (const url of sources) {
