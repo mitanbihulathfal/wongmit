@@ -1,12 +1,12 @@
 # CHANGELOG
 
-## Hotfix Dashboard
+## 1 Januari 2027 — Hotfix Dashboard
 
-- Penyesuaian Akses Cepat mengembalikan tampilan desktop tiga kolom dengan ikon, judul, dan keterangan. HP menampilkan dua kolom kartu horizontal ringkas dengan ikon dan nama menu. Perangkat Ajar tersedia di kedua lokasi Akses Cepat.
+- `f042bbb` menggantikan kartu persegi Dashboard dengan kartu horizontal. Penyesuaian Akses Cepat mengembalikan tampilan desktop tiga kolom dengan ikon, judul, dan keterangan. HP menampilkan dua kolom kartu horizontal ringkas dengan ikon dan nama menu. Perangkat Ajar tersedia di kedua lokasi Akses Cepat.
 
-- Perangkat Ajar tersedia di dropdown sapaan dan kartu Akses Cepat. Kartu persegi tampil dalam dua kolom di HP dan empat kolom di desktop pada tema terang dan gelap.
+- `ef5c674` menambahkan Perangkat Ajar di dropdown sapaan dan kartu Akses Cepat. Kartu persegi tampil dalam dua kolom di HP dan empat kolom di desktop pada tema terang dan gelap.
 
-## 1 Januari 2027 — Sprint 3.2 · Rilis produksi
+## 1 Januari 2027 — Sprint 3.2 · Rilis produksi dan hotfix Pustaka (`1b5cd2c`)
 
 - Hotfix Pustaka memakai logo bawaan saat logo sekolah tidak tersedia atau gagal dimuat. DOCX/PDF mencantumkan pengaju asli, nama Kepala Madrasah, serta NIP dan tanda tangan jika tersedia.
 - Footer detail Pustaka pada HP menampilkan ikon unduh berlabel DOCX dan PDF dalam satu baris dengan Edit dan Hapus sesuai hak akses.
@@ -17,6 +17,14 @@
 - Pengaju dan peninjau dapat mengajukan revisi terpisah. Persetujuan mengganti versi lama secara atomik. Admin dan Kepala Madrasah dapat menghapus salinan publikasi setelah konfirmasi.
 - Input Nilai menampilkan P1, P2, dan seterusnya dengan keterangan interaktif. Panel Input Nilai Sekaligus memuat pemilih pertemuan dan opsi Ganti semua.
 - DOCX dan PDF memakai isi tabel 12 pt serta judul semester, bab, dan panduan rata tengah.
+
+## 1 Januari 2027 — Sprint 3.1 · Rilis produksi (`6baef19`)
+
+- Peninjauan Pustaka memakai salinan `tp_library_`. Pemilik masih dapat mengedit acuan pribadi lama sesuai batas status. Skrip dan dependensi pengujian Firestore Emulator masuk ke Git.
+
+## Sprint 3 — Rilis produksi v14 (`3c51c52`)
+
+- Finalisasi WONG MIT v2 untuk UAT pada link produksi.
 
 Seluruh perubahan proyek WONG MIT dicatat pada dokumen ini.
 

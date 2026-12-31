@@ -2,7 +2,7 @@
 
 Versi : 2.0 (Project: `wongmit-app`)
 Status : ACTIVE (Tersinkronisasi dengan kode & `firestore.rules`)
-Last Update : Desember 2026
+Baseline : f042bbb · 1 Januari 2027
 
 ---
 
@@ -33,41 +33,50 @@ Last Update : Desember 2026
 | `attendance/{id}/records/{studentId}` | `studentId`, `status`, `note`, `updatedAt`. |
 | `extracurriculars/{id}` | `name`, `description`, `coachUids`, `coachNames`, `coachUid`, `coachName`, `memberIds`, `isActive`, `createdByUid`, `createdByName`, timestamp. |
 | `extracurricularAttendance/{sessionId}` | `extracurricularId`, `extracurricularName`, `date`, `records` (map `studentId -> status`), `notes`, `submittedByUid`, `submittedByName`, `isSubstitute`, timestamp. |
-| `assessmentChapters/{chapterId}` | `classId`, `subjectId`, `academicYear`, `semester`, `order`, `title`, `tpText`, `stages[]` (`id`, `label`, `type`, `guide`), `createdByUid`, `createdByName`, timestamp. |
+| `assessmentChapters/{chapterId}` | `classId`, `subjectId`, `academicYear`, `semester`, `order`, `title`, `tpText`, `stages[]` (`id`, `label`, `type`, `guide`), `createdByUid`, `createdByName`, `planItemKey` opsional, timestamp. |
 | `assessmentScores/{class_subject_chapter}` | `classId`, `subjectId`, `chapterId`, `academicYear`, `semester`, `scores` (data per siswa, nilai per ID tahap, `avg`), `createdByUid`, `updatedByUid`, `updatedByName`, `updatedAt`. |
 | `homeworks/{homeworkId}` | `classId`, `subjectId`, `chapterId`, `stageId`, `text`, `dueDate`, `done`, `academicYear`, `semester`, `createdByUid`, `createdByName`, timestamp. |
 | `digitalBooks/{bookId}` | `title`, `category`, `grade`, `subject`, `bookType`, `driveUrl`, `driveFileId`, `coverUrl`, `createdByUid`, `createdByName`, timestamp. |
 
-*(Catatan: `activityLogs` tersedia di `firestore.rules`, tetapi belum dipanggil langsung oleh JS aktif.)*
+`activityLogs` dipakai jalur backup/restore. UI audit aktivitas belum tersedia.
 
 ---
 
-### Koleksi Rencana Baru (Perangkat Ajar & AI TP/CP)
-- `teachingPlans` — menyimpan hasil generate CP & TP per guru, kelas, mapel, semester, dan tahun ajaran (berisi teks saja, **tanpa** file PDF/base64).
-  - Field utama: `teacherId`, `className`, `subjectId`, `subjectName`, `semesterScope`, `academicYear`, `cp`, `items` (array: `semester`, `chapterTitle`, `tp`, `iktp`), `notes`, `sourceType` (`library` | `upload_pdf` | `none`), `sourceTitle`, `libraryStatus` (`none` | `pending` | `approved` | `rejected`), `createdAt`, `updatedAt`.
+## Perangkat Ajar dan publikasi
 
----
+| Bentuk dokumen `teachingPlans/{planId}` | Isi dan siklus |
+|---|---|
+| Acuan pribadi (`tp_…`) | `createdByUid`, `teacherId`, `className`, `subjectId`, `subjectName`, `academicYear`, `semesterScope`, `cp`, `items`, `notes`, `sourceType` (`none`, `upload_pdf`, `library`), `sourceTitle`, `curriculum` opsional, dan timestamp. Item berisi `semester`, `chapterTitle`, `tp`, `iktp`, serta metadata materi opsional. Dokumen baru berstatus `none` atau memakai nilai bawaan tersebut. |
+| Salinan pengajuan (`tp_library_…`) | Berawal `pending` dengan identitas pemilik dan `submittedByName`. Aplikasi menyalin teks acuan dan bab tersimpan, termasuk ringkasan panduan pada `notes`. Peta nilai siswa dan objek tahapan tidak disalin. Salinan yang `rejected` dapat diajukan ulang. |
+| Salinan revisi (`<id-versi-terbit>_rev`) | Satu slot untuk setiap versi terbit. `revisionOf` menunjuk versi asal, `previousVersion` berisi `reviewedAt` asal atau `createdAt` untuk data lama, dan `editedByUid` mencatat editor. Identitas pemilik dan konteks publikasi dipertahankan. Slot yang ditolak dapat dipakai kembali. |
+| Hasil peninjauan | Admin atau Kepala Madrasah mengubah pengajuan `pending` menjadi `approved` atau `rejected`, dengan `reviewedByUid`, `reviewedByName`, `reviewedAt`, dan `updatedAt`. Koleksi Pustaka menampilkan salinan terbit `approved` bersama buku. |
+
+- Selama revisi diajukan atau ditolak, versi terbit tetap tersedia. Saat revisi disetujui, transaksi membaca dan mencocokkan versi asal, menghapus dokumen asal, dan mengesahkan revisi pada ID revisi yang sama. Rules mencocokkan slot, pemilik, konteks dan versi serta mensyaratkan dokumen asal hilang setelah persetujuan atomik. Versi asal yang sudah berubah atau hilang membatalkan persetujuan.
+- Pengaju asli atau reviewer dapat mengusulkan revisi dari versi terbit. Reviewer dapat meninjau salinan `tp_library_` dan menghapus publikasi. Acuan pribadi hanya dapat diperbarui pemilik dengan batas status dan field tinjauan. Acuan lama dapat mempertahankan status atau kembali dari `approved` ke `pending` sesuai Rules. Pemilik hanya boleh menghapus dokumen miliknya yang belum disetujui. Admin dan Kepala Madrasah memiliki hak hapus Rules. Akses baca `teachingPlans` tersedia untuk seluruh akun aktif. Penyaringan acuan pribadi per pemilik di UI tidak memberi kerahasiaan di Rules.
+- Bab penilaian memakai `assessmentChapters` dengan `planItemKey` opsional, dan nilai disimpan terpisah di `assessmentScores` dengan ID tahap sebagai kunci per siswa. Ekspor dan pengajuan Perangkat Ajar memproyeksikan isi ajar tanpa nilai. Menghapus item dari acuan tidak ikut menghapus bab, tahapan, atau nilai. UI dan transaksi frontend memeriksa dokumen nilai, termasuk nilai 0, untuk memblokir penghapusan atau perubahan struktur bab bernilai. Struktur mencakup jumlah, urutan, ID, dan jenis tahap. Label serta panduan tetap dapat diedit. Rules mengatur akses berdasarkan role/pemilik dan tidak menerapkan pemeriksaan relasi nilai ini.
 
 # RINGKASAN `firestore.rules`
 
-Seluruh akses data umum mensyaratkan `activeUser()` (login + `users/{uid}.isActive == true`). Default-deny berlaku untuk `{document=**}`.
+Akses koleksi operasional mensyaratkan `activeUser()` (login + `users/{uid}.isActive == true`). Default-deny berlaku untuk `{document=**}`.
 
 | Koleksi | Hak Akses |
 |---|---|
-| `users/{uid}` | `get`: user sendiri atau Admin. `list`: Admin, atau Kepala Sekolah (khusus akun Guru Ekskul). `create`/`delete`: Admin. `update`: user sendiri (field profil pribadi terbatas) atau Admin. |
+| `users/{uid}` | `get`: user sendiri atau Admin. `list`: Admin, atau Kepala Sekolah (khusus akun Guru Ekskul). `create`/`delete`: Admin. `update`: user sendiri (field profil pribadi terbatas) atau Admin untuk akun lain. |
 | `settings/{settingId}` | `read`: user aktif. `write`: Admin. |
-| `teachers/{documentId}` | `read`: user aktif. `create`/`delete`: Admin. `update`: pemilik profil (field pribadi terbatas) atau Admin (tidak mengubah profil Admin aktif lain). |
+| `teachers/{documentId}` | `read`: user aktif. `create`/`delete`: Admin. `update`: pemilik profil (field pribadi terbatas) atau Admin untuk dokumen yang tidak tertaut ke UID atau teacherId sendiri. |
 | `students`, `classes`, `subjects`, `teachingAssignments` | `read`: user aktif. `write`: Admin. |
 | `attendance` & `records` | `read`: user aktif. `create`/`update`: Admin atau Guru. `delete`: Admin. |
 | `extracurriculars` | `read`: user aktif. `create`: Admin atau Kepala Sekolah. `update`/`delete`: Admin, Kepala Sekolah, atau pembina. |
 | `extracurricularAttendance` | `read`: user aktif. `create`/`update`: pengelola atau Guru dengan `isSubstitute == true`. `delete`: pengelola. |
-| `assessmentChapters`, `assessmentScores`, `homeworks` | `read`: user aktif. `create`/`update`: Admin, Kepala Sekolah, atau Guru. `delete`: Admin, Kepala Sekolah, atau pembuat/pengubah aktif. |
+| `assessmentChapters`, `assessmentScores`, `homeworks` | `read`: user aktif. `create`/`update`: Admin, Kepala Sekolah, atau Guru. `delete`: Admin, Kepala Sekolah, atau pembuat aktif. Khusus nilai, pengubah terakhir juga dapat menghapus. |
 | `digitalBooks` | `read`: user aktif. `create`/`update`/`delete`: Admin atau Kepala Sekolah. |
+| `teachingPlans` | `read`: akun aktif. Akses tulis mengikuti kepemilikan, status, dan hak reviewer seperti di atas. |
 | `activityLogs` | `read`/`write`: Admin. |
 
 ---
 
-# CATATAN BACKUP & SKALABILITAS
+## Backup dan restore JSON
 
-- **Cakupan Backup JSON (`pengaturan.js`):** Saat ini mencakup `settings`, master data, `attendance` + `records`, dan koleksi ekstrakurikuler. **Belum mencakup:** `assessmentChapters`, `assessmentScores`, `homeworks`, `digitalBooks`, dan `activityLogs`.
-- **Filter & Paginasi (Ditunda ke Tahun Ajaran Berikutnya):** Koleksi `homeworks` dan `digitalBooks` belum memakai filter tahun ajaran/semester maupun paginasi karena volume data saat ini masih ringan untuk kuota gratis Firestore.
+- `pengaturan.js` memakai format `wongmit-v2-firestore-backup` versi 1. Cakupan akun Admin meliputi `settings`, `users`, `teachers`, `classes`, `subjects`, `teachingAssignments`, `students`, `attendance` beserta subkoleksi `records`, `extracurriculars`, `extracurricularAttendance`, `assessmentChapters`, `assessmentScores`, `homeworks`, `digitalBooks`, dan `activityLogs`. Kegagalan baca `activityLogs` dicatat dan koleksi tersebut dilewati.
+- `teachingPlans`, akun/password Firebase Authentication, dan file PDF Drive berada di luar snapshot. `users` berisi profil Firestore.
+- Restore memvalidasi format dan melindungi status akun Admin yang sedang dipakai. Batch maksimal 400 operasi menimpa dokumen dengan ID sama. Dokumen di luar snapshot tetap ada. Setiap batch mengikuti Rules dan kegagalan dapat terjadi setelah batch sebelumnya berhasil.

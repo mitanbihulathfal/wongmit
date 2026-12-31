@@ -2,7 +2,7 @@
 
 Version : 2.0 (Firebase & GitHub Pages)
 Status  : ACTIVE
-Last Update : Desember 2026
+Baseline : f042bbb · 1 Januari 2027
 
 ---
 
@@ -18,44 +18,20 @@ Identitas aplikasi dan identitas sekolah tetap dipisahkan:
 
 **Platform Aktif (v2):**
 - Frontend: HTML, CSS, JavaScript Vanilla (SPA berbasis hash routing)
-- Hosting: GitHub Pages (`https://mitanbihulathfal.github.io/wongmit-v2/` — **sementara** selama pengujian v2; target produksi permanen dimigrasi ke link v1 saat ini: `https://mitanbihulathfal.github.io/wongmit/`)
+- Hosting: GitHub Pages produksi di https://mitanbihulathfal.github.io/wongmit/ dari branch `main`.
 - Database & Auth: Firebase Authentication & Cloud Firestore (project: `wongmit-app`)
 - Aset/E-Book PDF: Google Drive (via link & thumbnail)
+- AI: Apps Script AI Bridge untuk TP/CP dan Tahapan Pertemuan pada Perangkat Ajar (`#penilaian`).
 - Version Control: Git & GitHub
 
 ---
 
-# PRINSIP WAJIB AI
+## Pedoman kerja dan rilis
 
-1. **Jangan mengubah fitur yang sudah berjalan stabil** (Absensi, Rekap, Ekstrakurikuler, Nilai Harian, Pustaka Digital, Pengaturan).
-2. **Jangan melakukan refactor besar** atau mengganti arsitektur/framework tanpa persetujuan pengguna.
-3. **Jangan mengubah `firestore.rules`** tanpa audit dan izin eksplisit dari pengguna.
-4. **Jangan pernah meng-commit kredensial/rahasia lokal** (`FirebaseConfig.txt` dan folder `_ref/` harus tetap berada di `.gitignore`).
-5. **Selalu jaga konsistensi Mode Terang & Mode Gelap (`[data-theme="dark"]`):**
-   - Pastikan semua dropdown, popover, dan modal memiliki `z-index` yang benar (tidak tertutup kartu lain).
-   - Pastikan latar dropdown/modal solid dan kontras teks selalu terbaca jelas di Mode Gelap.
-6. **Jaga kenyamanan UI Mobile:**
-   - Pertahankan **sticky slim topbar** beserta tombol **Back to Top** (*auto-hide*).
-   - Jangan menambah tombol mengambang (*floating button*) di pojok bawah yang berisiko menutupi tombol aksi utama (seperti **Simpan Absensi**).
-   - Pertahankan ukuran ringkas kontainer tombol aksi bawah di halaman Absensi.
-   - Pertahankan **sticky header (`thead`)** pada tabel Rekap di desktop maupun HP.
-7. **Uji perubahan sebelum commit:**
-   - Jalankan `node --check` pada file JS yang diubah.
-   - Jalankan `git diff --check`.
-   - Verifikasi tampilan Desktop, Mobile (≤ 640px), Mode Terang/Gelap, dan mode cetak (`@media print`).
-8. **Jika menemukan bug di luar tugas:** jangan langsung diperbaiki—catat dan laporkan ke pengguna.
-9. **Jangan pernah menyimpan file PDF/base64 ke Firestore** untuk fitur AI TP/CP; gunakan ekstraksi teks di browser (pdf.js).
-
----
-
-# FILOSOFI DEVELOPMENT
-
-- Satu perubahan = satu fokus kecil dan jelas.
-- Utamakan perubahan lokal sekecil mungkin dibanding refactor besar.
-- Gunakan kembali fungsi/utility/CSS yang sudah ada; hindari duplikasi.
-- Seluruh keputusan akhir berada pada pengguna.
-
-## Prosedur Housekeeping Sprint & Pembersihan File
-- Bersihkan file .bak, .new, atau file duplikat di root sebelum menyelesaikan sprint.
-- Pindahkan direktori tes penting atau artefak verifikasi ke luar direktori proyek utama (misal ke _BACKUP) jika tidak diperlukan dalam Git working tree.
-- Pastikan `node_modules` dan file sementara tidak masuk ke Git (`git status --short`).
+1. Hemat waktu dan token. Baca source, riwayat dan dokumen yang relevan dengan tugas. Hindari audit berulang, refactor yang tidak diminta, dan perluasan lingkup.
+2. Kerjakan perubahan kecil langsung di source utama. Sesuaikan pengujian dengan risiko dan jalur yang berubah. Gunakan staging hanya jika perubahan berisiko tinggi memerlukannya dan pengguna menyetujuinya.
+3. Pertahankan fitur stabil, terutama Dashboard, Absensi, Rekap, Ekstrakurikuler, Perangkat Ajar, Pustaka Digital, dan Pengaturan. Jaga tema terang/gelap, sticky topbar, Back to Top, aksi Absensi, dan header Rekap sesuai area yang disentuh.
+4. Ikuti izin pengguna untuk commit, push, dan deployment. Perubahan Firestore Rules memerlukan audit dan izin eksplisit. Simpan kredensial dan rahasia di luar Git. Pertahankan pengabaian file lokal seperti `FirebaseConfig.txt` dan `_ref/`.
+5. Laporkan pengujian berdasarkan bukti. Bedakan simulasi, emulator, staging, dan UAT produksi. Catat bug di luar lingkup tanpa langsung mengubahnya.
+6. Lakukan housekeeping setelah pekerjaan. Bersihkan artefak sementara yang dibuat untuk tugas dan periksa `git status` serta `git diff --check`. Pertahankan skrip tes permanen, `package.json`, `package-lock.json`, dan dependensi yang diperlukan. Jaga `node_modules` di luar Git.
+7. Perbarui dokumentasi yang relevan setelah pekerjaan. Simpan PDF sumber di Drive atau proses teks unggahan di browser. Simpan hanya hasil teks dan metadata Perangkat Ajar di Firestore.
