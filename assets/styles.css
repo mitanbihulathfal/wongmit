@@ -224,15 +224,33 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .welcome-band p:last-child { color: #d7e1ef; font-size: 12px; line-height: 1.6; margin: 10px 0 0; max-width: 460px; }
 .welcome-mark { align-items: center; background: var(--gold); border-radius: 10px; color: var(--navy); display: none; font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; font-size: 36px; font-weight: 800; height: 70px; justify-content: center; position: relative; width: 70px; z-index: 1; }
 .dashboard-section-title { color: var(--ink); font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0; margin: 31px 0 14px; }
-.quick-links { border-top: 1px solid #dce4dc; display: grid; }
-.quick-link { align-items: center; border-bottom: 1px solid #dce4dc; color: var(--ink); display: flex; gap: 14px; min-height: 69px; text-decoration: none; }
-.quick-link:hover .quick-link-arrow { color: var(--blue); transform: translateX(3px); }
-.quick-link-icon { align-items: center; background: var(--blue-soft); border: 1px solid rgb(198 160 75 / 42%); border-radius: 7px; color: var(--blue); display: inline-flex; flex: 0 0 auto; height: 37px; justify-content: center; width: 37px; }
-.quick-link-icon svg, .quick-link-arrow svg { display: block; height: 20px; width: 20px; }
-.quick-link-text { flex: 1; }
-.quick-link-text strong { color: #34443a; display: block; font-size: 12px; }
-.quick-link-text small { color: #839087; display: block; font-size: 11px; margin-top: 3px; }
-.quick-link-arrow { color: #9aa79d; font-size: 19px; transition: color .16s ease, transform .16s ease; }
+.quick-links { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 680px; }
+.quick-link {
+  align-items: center;
+  align-self: start;
+  aspect-ratio: 1;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+  justify-content: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  text-align: center;
+  text-decoration: none;
+  width: 100%;
+}
+.quick-link:hover, .quick-link:focus-visible { background: var(--blue-soft); border-color: var(--gold); color: var(--blue); }
+.quick-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.quick-link-icon { align-items: center; background: var(--blue-soft); border: 1px solid rgb(198 160 75 / 42%); border-radius: 9px; color: var(--blue); display: inline-flex; flex: 0 0 auto; height: 38px; justify-content: center; width: 38px; }
+.quick-link > span:last-child { max-width: 100%; }
+.quick-link-icon svg { display: block; height: 20px; width: 20px; }
 .placeholder-note { border-left: 3px solid var(--gold); color: #67768c; font-size: 13px; line-height: 1.65; margin-top: 25px; max-width: 720px; padding: 12px 15px; }
 
 .sr-only { height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; width: 1px; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -930,14 +948,9 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   html[data-theme="dark"] .assessment-primary-button:hover:not(:disabled) { background-color: #e5b84b; }
   html[data-theme="dark"] .nav-link.is-active { background: rgb(212 168 67 / 16%); border-left-color: #d4a843; color: #f5d885; }
   html[data-theme="dark"] .nav-group.contains-active > .nav-group-toggle { color: #e5b84b; }
-  html[data-theme="dark"] .quick-link,
   html[data-theme="dark"] .master-toolbar,
   html[data-theme="dark"] .assessment-tabs,
   html[data-theme="dark"] .settings-detail-header { border-color: rgb(255 255 255 / 9%); }
-  html[data-theme="dark"] .quick-link,
-  html[data-theme="dark"] .quick-link-text strong { color: #f1f5f9; }
-  html[data-theme="dark"] .quick-link-text small,
-  html[data-theme="dark"] .quick-link-arrow,
   html[data-theme="dark"] .placeholder-note { color: #aab7ca; }
   html[data-theme="dark"] .assessment-tab { color: #aab7ca; }
   html[data-theme="dark"] .assessment-tab.is-active { border-color: #d4a843; color: #f5d885; }
@@ -1036,13 +1049,7 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
   .welcome-band h2 { font-size: 30px; }
   .welcome-mark { display: inline-flex; }
   .dashboard-start-wrap { width: 180px; }
-  .quick-links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .quick-link { border-bottom: 0; grid-column: span 2; min-height: 92px; padding-right: 18px; }
-  .quick-link + .quick-link { border-left: 1px solid #dce4dc; padding-left: 20px; }
-  .quick-link:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
-  .quick-link:nth-child(n + 4) { border-top: 1px solid #dce4dc; }
-  .quick-links:not(.quick-links--admin) .quick-link:nth-child(4) { grid-column: 2 / span 2; }
-  .quick-links:not(.quick-links--admin) .quick-link:nth-child(5) { grid-column: 4 / span 2; }
+  .quick-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .account-profile-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

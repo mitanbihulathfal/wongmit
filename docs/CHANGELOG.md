@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Hotfix Dashboard
+
+- Perangkat Ajar tersedia di dropdown sapaan dan kartu Akses Cepat. Kartu persegi tampil dalam dua kolom di HP dan empat kolom di desktop pada tema terang dan gelap.
+
 ## 1 Januari 2027 — Sprint 3.2 · Rilis produksi
 
 - Hotfix Pustaka memakai logo bawaan saat logo sekolah tidak tersedia atau gagal dimuat. DOCX/PDF mencantumkan pengaju asli, nama Kepala Madrasah, serta NIP dan tanda tangan jika tersedia.
