@@ -2,6 +2,8 @@
 
 ## Hotfix Dashboard
 
+- Penyesuaian Akses Cepat mengembalikan tampilan desktop tiga kolom dengan ikon, judul, dan keterangan. HP menampilkan dua kolom kartu horizontal ringkas dengan ikon dan nama menu. Perangkat Ajar tersedia di kedua lokasi Akses Cepat.
+
 - Perangkat Ajar tersedia di dropdown sapaan dan kartu Akses Cepat. Kartu persegi tampil dalam dua kolom di HP dan empat kolom di desktop pada tema terang dan gelap.
 
 ## 1 Januari 2027 — Sprint 3.2 · Rilis produksi

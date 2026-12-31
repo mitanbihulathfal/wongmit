@@ -2,6 +2,8 @@
 
 ## Checkpoint aktif 1 Januari 2027 — Sprint 3.2 · Rilis produksi
 
+- Hotfix Dashboard menyempurnakan rilis `ef5c674`. Akses Cepat memakai kartu horizontal dua kolom di HP dan tata letak desktop tiga kolom dengan keterangan. Perangkat Ajar tetap tersedia di dropdown sapaan dan bagian bawah Dashboard.
+
 - Target rilis frontend `mitanbihulathfal/wongmit` pada branch `main`. Acuan rollback frontend adalah `6baef1948513a37f76b0ea63d08da647d72cebe4`.
 - Pengguna mengonfirmasi Firestore Rules Sprint 3.2 sudah aktif pada proyek produksi `wongmit-app` dan menyetujui hasil pengujian lokal. Rilis Git menyertakan salinan Rules yang sudah diuji.
 - Hotfix Pustaka mencakup logo cadangan untuk kedua tata letak katalog serta cover dan kop unduhan, identitas guru pengaju asli dan tanda tangan Kepala Madrasah pada DOCX/PDF, serta footer modal yang ringkas di HP.
