@@ -129,6 +129,16 @@ function bookIcon() {
   return '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v2H3z"/></svg>';
 }
 
+const planArtTypes = plan => Array.isArray(plan.artTypes) ? plan.artTypes.filter(name => typeof name === "string" && name.trim()) : [];
+
+function planSnapshotKey(value) {
+  // Firestore map order can differ between a query and a transaction read.
+  return JSON.stringify(value, (_, field) => {
+    if (!field || typeof field !== "object" || Object.getPrototypeOf(field) !== Object.prototype) return field;
+    return Object.fromEntries(Object.keys(field).sort().map(key => [key, field[key]]));
+  });
+}
+
 function planCard({ id, plan }, school, pending, subjects) {
   const subject = String(plan.subjectName || "Perangkat Ajar");
   const group = subjects.get(plan.subjectId) || subjects.get(subject.trim().toLowerCase());
@@ -148,7 +158,7 @@ function planCard({ id, plan }, school, pending, subjects) {
     </div>
     <div class="digital-book-content"><span class="digital-book-category">CP / TP / Panduan</span>
       <h2>${escapeHtml(subject)} · ${escapeHtml(plan.className)}</h2>
-      <p class="digital-book-meta">${escapeHtml(plan.semesterScope)} · ${escapeHtml(plan.academicYear)}</p>
+      <p class="digital-book-meta">${escapeHtml([...planArtTypes(plan), plan.semesterScope, plan.academicYear].filter(Boolean).join(" · "))}</p>
       <p class="digital-book-type">Perangkat Ajar${pending && plan.revisionOf ? " · Revisi" : ""}</p>
       <button class="master-primary-button" data-open-plan="${escapeHtml(id)}">${pending ? "Tinjau" : "Lihat"}</button>
     </div></article>`;
@@ -190,6 +200,7 @@ export function renderPustaka(profile) {
         <button type="button" class="assessment-tab is-active" data-library-tab="books" aria-pressed="true">Koleksi</button>
         ${canManage ? '<button type="button" class="assessment-tab" data-library-tab="pending" aria-pressed="false">Pengajuan</button>' : ""}
       </nav>
+      <p id="planFeedback" class="master-status" role="status" hidden></p>
       <div id="libraryBooks">
       <div class="master-toolbar digital-library-toolbar">
         <label class="master-search"><span class="sr-only">Cari koleksi</span><input id="digitalBookSearch" type="search" placeholder="Cari judul, mapel, atau kategori..." autocomplete="off"></label>
@@ -282,6 +293,7 @@ export function initPustaka(profile) {
 
   const page = grid.closest(".digital-library-page");
   const detail = page.querySelector("#planDetail");
+  const feedback = page.querySelector("#planFeedback");
   const layout = page.querySelector("#libraryLayout");
   const layoutKey = "wongmit.library." + auth.currentUser.uid;
   let school = {};
@@ -312,6 +324,12 @@ export function initPustaka(profile) {
   layout.onfocusout = event => { if (!layout.contains(event.relatedTarget)) layout.open = false; };
   layout.onkeydown = event => { if (event.key === "Escape") layout.open = false; };
 
+  function planEntry(id, plan) {
+    return { id, plan, title: String(plan.subjectName || "Perangkat Ajar"),
+      subject: [plan.className, plan.semesterScope, plan.academicYear, plan.submittedByName, ...planArtTypes(plan)].join(" "),
+      category: "CP / TP / Panduan", grade: String(gradeFromClassName(plan.className) || "Semua Kelas"), bookType: "Perangkat Ajar" };
+  }
+
   async function loadPlans() {
     const token = ++request;
     const status = pending ? "pending" : "approved";
@@ -323,31 +341,35 @@ export function initPustaka(profile) {
       const result = await getDocs(query(collection(db, "teachingPlans"), where("libraryStatus", "==", status)));
       if (token !== request) return;
       plans = result.docs.filter(item => item.id.startsWith("tp_library_") && item.data().libraryStatus === status)
-        .map(item => {
-          const plan = item.data();
-          return { id: item.id, plan, title: String(plan.subjectName || "Perangkat Ajar"),
-            subject: [plan.className, plan.semesterScope, plan.academicYear, plan.submittedByName].join(" "),
-            category: "CP / TP / Panduan", grade: String(gradeFromClassName(plan.className) || "Semua Kelas"), bookType: "Perangkat Ajar" };
-        });
+        .map(item => planEntry(item.id, item.data()));
       message.textContent = "";
       renderBooks();
+      return true;
     } catch { if (token === request) message.textContent = "Perangkat ajar gagal dimuat. Coba buka kembali tab ini."; }
+    return false;
   }
 
-  for (const tab of page.querySelectorAll("[data-library-tab]")) tab.onclick = () => {
-    pending = canManage && tab.dataset.libraryTab === "pending";
-    for (const item of page.querySelectorAll("[data-library-tab]")) {
-      item.classList.toggle("is-active", item === tab);
-      item.setAttribute("aria-pressed", item === tab);
+  const tabs = page.querySelectorAll("[data-library-tab]");
+  function selectLibraryTab(name) {
+    pending = canManage && name === "pending";
+    for (const item of tabs) {
+      const active = item.dataset.libraryTab === (pending ? "pending" : "books");
+      item.classList.toggle("is-active", active);
+      item.setAttribute("aria-pressed", String(active));
     }
     for (const item of page.querySelectorAll(".master-page-header .master-action-group, .digital-library-toolbar label")) item.hidden = pending;
-    loadPlans();
+    return loadPlans();
+  }
+  for (const tab of tabs) tab.onclick = () => {
+    feedback.hidden = true;
+    return selectLibraryTab(tab.dataset.libraryTab);
   };
 
   function openPlan({ id, plan }, editing = false) {
     const uid = auth.currentUser.uid;
     const canEdit = (canManage || uid === plan.createdByUid) && Array.isArray(plan.items);
     const reviewing = plan.libraryStatus === "pending";
+    const artTypes = planArtTypes(plan);
     const action = (name, title) => `<button type="button" class="master-secondary-button" data-plan-action="${name}">${title}</button>`;
     const download = (format) => {
       const label = format.toUpperCase();
@@ -358,30 +380,54 @@ export function initPustaka(profile) {
     };
     detail.innerHTML = `<form><header><div><small>${escapeHtml(plan.academicYear)} · ${escapeHtml(plan.semesterScope)}</small>
       <h2>${escapeHtml(plan.subjectName)} · Kelas ${escapeHtml(plan.className)}</h2>
+      ${artTypes.length ? `<p>${escapeHtml(artTypes.join(" · "))}</p>` : ""}
       <p>Pengaju · ${escapeHtml(plan.submittedByName || plan.teacherId || plan.createdByUid)}</p>
       ${plan.editedByUid ? `<p>Editor · ${escapeHtml(plan.editedByUid)}</p>` : ""}</div>${action("close","Tutup")}</header>
       <div class="plan-body">${editing ? revisionFields(plan) : detailBlocks(plan)}</div>
-      <footer${!editing && !reviewing ? ' class="plan-publication-actions"' : ""}><span role="status"></span>${editing ? action("submit","Ajukan revisi") : reviewing && canManage ?
+      ${reviewing && canManage ? `<div class="plan-review-confirm" data-plan-review-confirm hidden>
+        <p data-plan-review-question></p>${action("cancel-review","Batal")}${action("confirm-review","Konfirmasi")}</div>` : ""}
+      <footer${!editing && !reviewing ? ' class="plan-publication-actions"' : ""}><span role="status" aria-live="polite"></span>${editing ? action("submit","Ajukan revisi") : reviewing && canManage ?
         action("approved","Setujui") + action("rejected","Tolak") :
         download("docx") + download("pdf") +
         (canEdit ? action("edit","Edit") : "") + (canManage ? action("delete","Hapus") : "")}</footer></form>`;
     if (!detail.open) detail.showModal();
     const form = detail.querySelector("form");
+    const reviewConfirm = form.querySelector("[data-plan-review-confirm]");
+    const notice = form.querySelector('[role="status"]');
+    let decision = "";
     form.onsubmit = event => event.preventDefault();
     form.onclick = async event => {
-      const op = event.target.closest("[data-plan-action]")?.dataset.planAction;
-      if (!op || form.inert) return;
-      if (op === "close") return detail.close();
-      if (op === "edit" && canEdit) return openPlan({ id, plan }, true);
-      if (["approved","rejected"].includes(op) && !confirm(op === "approved" ?
-        "Setujui dan terbitkan perangkat ajar ini?" : "Tolak pengajuan perangkat ajar ini?")) return;
+      const clicked = event.target.closest("[data-plan-action]")?.dataset.planAction;
+      if (!clicked || form.inert) return;
+      if (clicked === "close") return detail.close();
+      if (clicked === "edit" && canEdit) return openPlan({ id, plan }, true);
+      if (reviewConfirm && ["approved", "rejected"].includes(clicked)) {
+        decision = clicked;
+        notice.textContent = "";
+        reviewConfirm.querySelector("[data-plan-review-question]").textContent = decision === "approved" ?
+          "Setujui dan tampilkan perangkat ajar ini di Koleksi?" : "Tolak pengajuan perangkat ajar ini?";
+        const confirmButton = reviewConfirm.querySelector('[data-plan-action="confirm-review"]');
+        confirmButton.textContent = decision === "approved" ? "Setujui dan Terbitkan" : "Tolak Pengajuan";
+        reviewConfirm.hidden = false;
+        confirmButton.focus();
+        return;
+      }
+      if (clicked === "cancel-review" && reviewConfirm) {
+        reviewConfirm.hidden = true;
+        form.querySelector(`[data-plan-action="${decision}"]`)?.focus();
+        decision = "";
+        return;
+      }
+      const op = clicked === "confirm-review" ? decision : clicked;
+      if (!["approved", "rejected", "submit", "delete", "docx", "pdf"].includes(op)) return;
+      if (["approved", "rejected"].includes(op) && (clicked !== "confirm-review" || !reviewConfirm)) return;
       if (op === "delete" && !confirm("Hapus salinan publikasi ini dari Pustaka Digital?")) return;
-      const notice = form.querySelector('[role="status"]');
+      notice.textContent = op === "approved" ? "Menyetujui pengajuan…" : op === "rejected" ? "Menolak pengajuan…" : "";
       form.inert = true;
       try {
         if (["docx","pdf"].includes(op)) {
           const [settings, teacherName] = await Promise.all([schoolReady, publicationTeacherName(plan)]);
-          const identity = { className: plan.className, subjectName: plan.subjectName, academicYear: plan.academicYear,
+          const identity = { className: plan.className, subjectName: plan.subjectName, academicYear: plan.academicYear, artTypes,
             teacherName, headmasterName: settings.headmasterName?.trim() || settings.principalName?.trim(),
             headmasterNip: settings.principalNip, headmasterSignatureDataUrl: settings.headmasterSignatureDataUrl,
             phase: plan.phase || phaseFromGrade(gradeFromClassName(plan.className)), semesterScope: plan.semesterScope,
@@ -398,7 +444,7 @@ export function initPustaka(profile) {
         const ref = doc(db, "teachingPlans", id);
         await runTransaction(db, async tx => {
           const current = (await tx.get(ref)).data();
-          if (!current || JSON.stringify(current) !== JSON.stringify(plan)) throw Error("Versi berubah. Buka ulang koleksi.");
+          if (!current || planSnapshotKey(current) !== planSnapshotKey(plan)) throw Error("Pengajuan sudah berubah. Tutup detail dan buka ulang dari Pustaka Digital.");
           if (op === "delete" && canManage && !reviewing) return tx.delete(ref);
           if (op === "submit" && canEdit && !reviewing) {
             const slot = doc(db, "teachingPlans", id + "_rev");
@@ -423,7 +469,7 @@ export function initPustaka(profile) {
               const base = doc(db, "teachingPlans", plan.revisionOf);
               const old = (await tx.get(base)).data();
               if (old?.libraryStatus !== "approved" || old.createdByUid !== plan.createdByUid ||
-                  JSON.stringify(old.reviewedAt ?? old.createdAt ?? null) !== JSON.stringify(plan.previousVersion))
+                  planSnapshotKey(old.reviewedAt ?? old.createdAt ?? null) !== planSnapshotKey(plan.previousVersion))
                 throw Error("Revisi kedaluwarsa. Versi asal sudah diganti atau dihapus.");
               tx.delete(base);
             }
@@ -432,9 +478,27 @@ export function initPustaka(profile) {
           }
         });
         detail.close();
-        await loadPlans();
-        setStatus(op === "submit" ? "Revisi diajukan. Versi terbit tetap tersedia." : "Pustaka diperbarui.");
-      } catch (error) { notice.textContent = error.message || "Tindakan gagal."; }
+        if (op === "approved") {
+          const entry = planEntry(id, plan);
+          if (!matchesCollectionFilters(entry)) {
+            searchInput.value = categoryFilter.value = gradeFilter.value = typeFilter.value = "";
+          }
+          feedback.hidden = false;
+          feedback.textContent = "Perangkat ajar disetujui dan diterbitkan di Koleksi.";
+          await selectLibraryTab("books");
+        } else {
+          await loadPlans();
+          if (op === "rejected") {
+            feedback.hidden = false;
+            feedback.textContent = "Pengajuan ditolak.";
+          } else setStatus(op === "submit" ? "Revisi diajukan. Versi terbit tetap tersedia." : "Pustaka diperbarui.");
+        }
+      } catch (error) {
+        const reason = error.code === "permission-denied" ? "Akun ini tidak memiliki izin untuk tindakan tersebut." :
+          error.code === "unavailable" ? "Firestore belum dapat dihubungi. Coba lagi." : error.message || "Coba lagi.";
+        const failure = op === "approved" ? "Persetujuan gagal." : op === "rejected" ? "Penolakan gagal." : "Tindakan gagal.";
+        notice.textContent = `${failure} ${reason}`;
+      }
       finally { form.inert = false; }
     };
   }
@@ -464,16 +528,17 @@ export function initPustaka(profile) {
     statusLabel.classList.toggle("is-error", isError);
   }
 
+  function matchesCollectionFilters(book, keyword = searchInput.value.trim().toLocaleLowerCase("id")) {
+    return [book.title, book.subject, book.category, book.bookType, book.grade].join(" ").toLocaleLowerCase("id").includes(keyword)
+      && (!categoryFilter.value || book.category === categoryFilter.value)
+      && (!gradeFilter.value || book.grade === gradeFilter.value)
+      && (!typeFilter.value || book.bookType === typeFilter.value);
+  }
+
   function renderBooks() {
     const keyword = searchInput.value.trim().toLocaleLowerCase("id");
-    const filtered = (pending ? [...plans] : [...books, ...plans]).filter((book) => {
-      const matchesKeyword = [book.title, book.subject, book.category, book.bookType, book.grade]
-        .join(" ").toLocaleLowerCase("id").includes(keyword);
-      return pending || matchesKeyword
-        && (!categoryFilter.value || book.category === categoryFilter.value)
-        && (!gradeFilter.value || book.grade === gradeFilter.value)
-        && (!typeFilter.value || book.bookType === typeFilter.value);
-    }).sort((a, b) => a.title.localeCompare(b.title, "id", { sensitivity: "base" }));
+    const filtered = (pending ? [...plans] : [...books, ...plans].filter(book => matchesCollectionFilters(book, keyword)))
+      .sort((a, b) => a.title.localeCompare(b.title, "id", { sensitivity: "base" }));
 
     countLabel.textContent = `${filtered.length} ${pending ? "pengajuan" : "koleksi"}`;
     if (!filtered.length) {

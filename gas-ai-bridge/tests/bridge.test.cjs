@@ -232,7 +232,7 @@ function client(service, options = {}) {
   const requests = [];
   const auth = { currentUser: { uid, getIdToken: async () => token } };
   if ('user' in options) auth.currentUser = options.user;
-  const ctx = { AI_ENDPOINT: 'mock-local', auth, fetch: async (url, init) => {
+  const ctx = { ...helpers, editorArt: () => null, AI_ENDPOINT: 'mock-local', auth, fetch: async (url, init) => {
     requests.push({ url, init });
     if (options.fetchError) throw new Error(privateValue);
     if (options.switchUser) auth.currentUser = null;
@@ -651,6 +651,131 @@ test('2.3: panjang panduan provider tidak dipotong oleh bridge atau editor', () 
 });
 
 const teaching = require('../../js/teaching-export.js');
+
+const artTypes = ['seni-rupa', 'seni-musik', 'seni-tari', 'seni-teater'];
+const artRequest = { ...tp, className: 'Kelas 3', grade: 3, subjectName: 'SBdP', artType: 'seni-tari',
+  semesterScope: '2 Semester', extraPrompt: 'Pasar desa' };
+
+function artFixture(input) {
+  const { ctx } = backend();
+  const ref = ctx.artsCurriculum(input.artType, input.phase, input.grade, input.semesterScope);
+  const chapters = Array.from(ref.materials.chapters);
+  const subjectEvidence = `Panduan ${ref.subjectName} untuk MI`;
+  const items = chapters.map(ch => ({ materialId: ch.id, tp: `Mendeskripsikan ${ch.anchors[0]}`,
+    iktp: `Memberi contoh ${ch.anchors[0]}`, cpElements: ['Mengalami'], pdfEvidence: `Materi utama membahas ${ch.anchors[0]}` }));
+  return { ref, chapters, request: input,
+    response: { subjectEvidence, items }, extractedText: [subjectEvidence, ...items.map(row => row.pdfEvidence)].join('\n') };
+}
+
+for (const [index, phase] of ['A', 'B', 'C'].entries()) {
+  // Check both grades per phase and use one representative grade for the provider request.
+  for (const grade of [2 * index + 1, 2 * index + 2]) test(`3.3: katalog kelas ${grade} Fase ${phase} bebas panggilan provider`, () => {
+    const { res, calls } = run({ action: 'get_arts_curriculum', className: `Kelas ${grade}`, grade, phase,
+      subjectName: 'Seni dan Budaya' }, { props: { GROQ_API_KEY: '', OPENROUTER_API_KEY: '', GEMINI_API_KEY: '' } }, '');
+    assert.deepEqual(res.arts.map(art => art.id), artTypes);
+    assert.deepEqual(calls.map(call => call.type), [A, P]);
+    for (const art of res.arts) {
+      assert.match(art.cp.source.locator, new RegExp(`Fase ${phase}$`));
+      assert(art.cp.summary && art.guide.url.startsWith('https://drive.google.com/'));
+      assert.deepEqual([...new Set(art.themes.map(theme => theme.semester))], ['Semester 1', 'Semester 2']);
+      assert(art.themes.every(theme => theme.id.startsWith(`${art.id}-${grade}-`)));
+    }
+  });
+  for (const artType of artTypes) test(`3.3: ${artType} Fase ${phase}, cakupan kelas dan CP fase utuh`, () => {
+    const grade = 2 * index + 1;
+    const { ref, request, response } = artFixture({ ...artRequest, className: `Kelas ${grade}`, grade, phase, artType });
+    const { res, providerCalls } = run(request, { queue: [reply(response)] }, 'G');
+    assert.equal(res.cp, ref.cp.summary);
+    assert.equal(res.curriculum.subjectId, artType);
+    assert.deepEqual(res.art.themes.map(theme => theme.id), Array.from(ref.materials.chapters, row => row.id));
+    assert.deepEqual([...new Set(res.items.map(item => item.semester))], ['Semester 1', 'Semester 2']);
+    assert.match(res.art.warning, /Merefleksikan/);
+    assert.match(providerCalls[0].payload.messages[1].content, /Pasar desa/);
+  });
+}
+
+test('3.3: backend memvalidasi jenis seni, mapel, kelas, fase, dan semester', () => {
+  const { request } = artFixture(artRequest);
+  for (const patch of [
+    { artType: undefined }, { artType: ['seni-tari'] }, { artType: 'seni-budaya' }, { subjectName: 'IPA' },
+    { grade: 4 }, { semesterScope: 'Semester 3' }, { phase: 'A' }
+  ]) run({ ...request, ...patch }, {}, '', false);
+  run({ ...tp, subjectName: 'Seni-Budaya' }, {}, '', false);
+  for (const alias of ['Seni dan Budaya', 'SBdP', 'Seni-Budaya', 'Seni Budaya dan Prakarya', 'SBK']) {
+    assert(helpers.isArtsSubject(alias));
+    assert(backend().ctx.isArtsSubject(alias));
+  }
+  assert.equal(helpers.isArtsSubject('IPA'), false);
+});
+
+test('3.3: cakupan otomatis mengabaikan daftar tema lama dan menolak respons parsial', () => {
+  const { request, response, chapters } = artFixture(artRequest);
+  const { res } = run({ ...request, artThemeIds: [] },
+    { queue: [reply({ items: [...response.items].reverse() })] }, 'G');
+  assert.deepEqual(res.items.map(row => row.materialId), chapters.map(row => row.id));
+  const second = artFixture({ ...artRequest, semesterScope: 'Semester 2' });
+  assert(run(second.request, { queue: [reply(second.response)] }, 'G').res.items.every(row => row.semester === 'Semester 2'));
+  const incomplete = { items: response.items.slice(0, 1) };
+  run(request, { queue: [reply(incomplete), reply(incomplete), gem(JSON.stringify(incomplete))] }, 'GOM', false);
+});
+
+for (const sourceType of ['upload_pdf', 'library']) test(`3.3: ${sourceType} menjaga sumber pilihan dan menolak bukti disiplin atau tema yang keliru`, () => {
+  const { request, response, extractedText } = artFixture(artRequest);
+  const pdfRequest = { ...request, sourceType, ...(sourceType === 'library' ? { bookId: library.bookId } :
+    { extractedText, sourceTitle: 'Seni Tari.pdf' }) };
+  const provider = sourceType === 'library' ? 'M' : 'G';
+  const queueFor = data => provider === 'M' ? [gem(JSON.stringify(data))] : [reply(data), reply(data), gem(JSON.stringify(data))];
+  const { res, calls } = run(pdfRequest, { queue: queueFor(response) }, provider);
+  assert.equal(res.curriculum.material.kind, 'teacher_pdf');
+  assert.equal(res.curriculum.cp.kind, 'official_source_summary');
+  assert(res.items.every(row => row.materialId && !('pages' in row) && !('pdfEvidence' in row)));
+  assert.equal(calls.some(call => call.type === 'drive'), sourceType === 'library');
+  for (const wrong of [{ ...response, subjectEvidence: 'Panduan Seni Musik' },
+    { ...response, items: response.items.map(row => ({ ...row, pdfEvidence: 'Materi yang tidak cocok' })) }]) {
+    const fail = run(pdfRequest, { queue: queueFor(wrong) }, provider === 'M' ? 'M' : 'GOM', false);
+    assert.match(fail.res.error, /PDF belum terbukti/);
+  }
+  if (sourceType === 'upload_pdf') {
+    run({ ...pdfRequest, sourceTitle: 'Seni Musik.pdf' }, {}, '', false);
+    const invented = { ...response, items: response.items.map(row => ({ ...row, pdfEvidence: `Kutipan rekaan: ${row.pdfEvidence}` })) };
+    run(pdfRequest, { queue: queueFor(invented) }, 'GOM', false);
+  } else {
+    const fail = run(pdfRequest, { bookFields: { ...bookFields, title: { stringValue: 'Seni Musik.pdf' } } }, '', false);
+    assert(!fail.calls.some(call => call.type === 'drive'));
+  }
+});
+
+test('3.3: tema bab mengalir ke Tahapan, draf lokal, model ekspor dan publikasi', async () => {
+  const { request, response, chapters } = artFixture(artRequest);
+  const { res: generated } = run(request, { queue: [reply(response)] }, 'G');
+  const [item] = generated.items;
+  const input = { ...stageRequest, className: request.className, subjectName: request.subjectName, phase: request.phase,
+    semester: item.semester, academicYear: request.academicYear, chapterTitle: item.chapterTitle, tpGlobal: item.tp,
+    iktp: item.iktp, artType: request.artType, artThemeIds: [item.materialId], artExtraTheme: 'Pasar desa' };
+  const service = backend({ queue: [reply({ stages })] });
+  const { ctx, requests } = client(service);
+  const draft = await ctx.generateStagesWithAI(input, uid);
+  assert.equal(draft.fromAI, true);
+  assert.deepEqual(JSON.parse(requests[0].init.body).artThemeIds, [item.materialId]);
+  const prompt = service.calls.find(call => call.type === 'G').payload.messages[1].content;
+  for (const value of [chapters[0].title, 'Seni Tari', 'Pasar desa', 'formatif', 'sumatif', item.tp, item.iktp]) assert(prompt.includes(value));
+  run({ ...input, semester: 'Semester 2' }, {}, '', false);
+  const local = ctx.localTeachingStages(input, 3);
+  assert.match(local[0].guide, /gerak/);
+  assert.match(local.at(-1).guide, /rangkaian gerak/);
+  assert.equal(local.at(-1).type, 'Sumatif');
+  const entries = [{ semester: item.semester, order: 1, title: item.chapterTitle, reference: { plan: { ...generated, id: 'art' }, item },
+    chapter: { stages: local } }];
+  const describe = plan => [plan.art.name, plan.art.warning];
+  const model = teaching.teachingModel(entries, describe);
+  const publication = teaching.libraryPlanText(model);
+  assert.deepEqual(publication.artTypes, ['Seni Tari']);
+  for (const output of [teaching.teachingSections(entries, describe), teaching.publishedSections(publication)]) {
+    const data = JSON.stringify(output);
+    for (const value of ['Seni Tari', 'Pasar desa', 'Formatif', 'Sumatif', item.tp, item.iktp]) assert(data.includes(value));
+  }
+  assert.notEqual(helpers.planSourceKey({ ...generated, sourceType: 'none' }), helpers.planSourceKey({ sourceType: 'none' }));
+});
 test('2.3.1: brevity is a guide-only prompt, not a content limit', () => {
   const { providerCalls } = run(stageRequest, { queue: [reply({ stages })] }, 'G');
   const prompt = providerCalls[0].payload.messages[1].content;
@@ -729,7 +854,7 @@ test('2.3: ekspor memakai acuan aktif tiap semester, bab manual dan panduan asli
     semester: 'Semester ' + n, chapterTitle: id + n, tp: 'TP ' + id + n, iktp: 'IKTP ' + id + n
   })) }));
   const linked = i => helpers.planItemReference(plans[i], plans[i].items[0], 'Semester 1', 0).key;
-  const state = { ...common, plans, classes: [{ id: 'c', name: 'IV' }], referenceChoices: new Map(), chapters: [
+  const state = { ...common, plans, classes: [{ id: 'c', name: 'IV' }], subjects: [{ id: 'm', name: 'IPA' }], referenceChoices: new Map(), chapters: [
     { ...common, title: 'Satu1', planItemKey: linked(0), tpText: 'TP Satu1\nIKTP Satu1', stages: [{label:'P1',type:'Formatif',guide:'Belajar bersama'}], scores:{ siswa:12345 } },
     { ...common, title: 'Cadangan', planItemKey: linked(2), tpText: 'Bukan aktif' },
     { ...common, title: 'Manual', semester: 'Semester 2', order: '12', tpText: 'Tujuan manual', iktpText:'IKTP manual' },
@@ -743,6 +868,47 @@ test('2.3: ekspor memakai acuan aktif tiap semester, bab manual dan panduan asli
   for (const expected of ['CP Satu','CP Dua','TP Satu1','IKTP Dua2','Belajar bersama','Tujuan manual','IKTP manual','Panduan mengajar belum disusun.']) assert(data.includes(expected),expected);
   assert.equal(data.split('IKTP Satu1').length, 2);
   assert.doesNotMatch(data, /Cadangan|Bukan aktif|Tahun lama|12345|TP Dua1|TP Satu2/);
+});
+
+test('3.3: acuan lama, ekspor dan pengajuan tetap terpisah saat jenis seni berubah', () => {
+  const source = frontend.slice(frontend.indexOf('  function semesterForItem('), frontend.indexOf('  function renderChapterPanel('));
+  const references = frontend.slice(frontend.indexOf('  function planReferences('), frontend.indexOf('  function editorArt('));
+  const common = { classId: 'c', className: 'III', subjectId: 'm', academicYear: '2026/2027' };
+  const makePlan = (id, art) => ({ ...common, id, art, cp: `CP ${id}`, semesterScope: '2 Semester',
+    items: ['Semester 1', 'Semester 2'].map(semester => ({ semester, chapterTitle: `Bab ${id}`, tp: `TP ${id}`, iktp: `IKTP ${id}` })) });
+  const old = makePlan('lama');
+  const rupa = makePlan('rupa', { type: 'seni-rupa', name: 'Seni Rupa' });
+  const musik = makePlan('musik', { type: 'seni-musik', name: 'Seni Musik' });
+  const musikBaru = makePlan('musik-baru', musik.art);
+  const linked = helpers.planItemReference(musik, musik.items[0], 'Semester 1', 0).key;
+  const state = { ...common, semester: 'Semester 1', plans: [old, musik, rupa], classes: [{ id: 'c', name: 'III' }],
+    subjects: [{ id: 'm', name: 'Seni Budaya' }], referenceChoices: new Map(), chapters: [
+      { ...common, title: 'musik', semester: 'Semester 1', planItemKey: linked, art: musik.art, stages, scores: { murid: 999 } },
+      { ...common, title: 'manual lama', semester: 'Semester 2', tpText: 'TP manual lama' }
+    ] };
+  const chooseKey = term => helpers.referenceChoiceKey(uid, 'c', 'm', common.academicYear, term);
+  state.referenceChoices.set(chooseKey('Semester 1'), old.id);
+  state.referenceChoices.set(chooseKey('Semester 2'), rupa.id);
+  const sandbox = vm.createContext({ ...helpers, state, userUid: uid, semesterLabels: ['Semester 1', 'Semester 2'],
+    compareTeachingOrder: teaching.compareTeachingOrder, semesterNumber: value => Number(value?.slice(-1)) });
+  vm.runInContext(source + references, sandbox);
+  const current = () => vm.runInContext('chapterEntries()', sandbox);
+  const output = () => JSON.stringify(teaching.libraryPlanText(teaching.teachingModel(current(), p => [p.cp])));
+  assert.match(output(), /CP lama.*manual lama/);
+  vm.runInContext('preserveArtsReferences("c", "m", "seni-musik")', sandbox);
+  state.plans = [musikBaru, ...state.plans];
+  assert.match(output(), /CP lama/);
+  state.referenceChoices.set(chooseKey('art'), 'seni-rupa');
+  assert.match(output(), /Seni Rupa/);
+  assert.doesNotMatch(output(), /Seni Musik|CP lama|manual lama/);
+  state.referenceChoices.set(chooseKey('art'), 'seni-musik');
+  assert.match(output(), /Seni Musik.*Formatif.*Sumatif/);
+  assert.doesNotMatch(output(), /Seni Rupa|musik-baru|999|manual lama/);
+  state.referenceChoices.clear();
+  const linkedOutput = output();
+  assert.match(linkedOutput, /Seni Musik/);
+  assert(current().some(entry => entry.reference?.plan.id === musik.id && entry.semester === 'Semester 1'));
+  assert.equal(state.chapters[0].scores.murid, 999);
 });
 for (const [name, count, bad, good] of [
   ['manual too few', 3, stageList(2), stages], ['manual too many', 3, stageList(4), stages],
@@ -779,7 +945,7 @@ test('1B.2: client will not label an invalid response from an older bridge as AI
   assert.equal(res.stages.length, 3);
 });
 
-function previewClient(service, { source = 'none', scope = 'Semester 1', editing = false, extractPdfText } = {}) {
+function previewClient(service, { source = 'none', scope = 'Semester 1', editing = false, extractPdfText, globals } = {}) {
   const state = { academicYear: tp.academicYear, classId: 'class-4A', subjectId: 'subject-IPA', plans: [], generatedPlan: null,
     editingPlanId: editing ? 'stored-plan' : '', books: [{ id: library.bookId, title: 'Referensi MI' }] };
   if (editing) state.plans.push({ id: state.editingPlanId, libraryStatus: 'approved', className: '4A', subjectId: state.subjectId,
@@ -788,11 +954,28 @@ function previewClient(service, { source = 'none', scope = 'Semester 1', editing
     '#tpSemester': { value: scope }, '#tpExtraPrompt': { value: 'Instruksi asli guru' }, '#tpPdfStatus': {},
     '#tpBook': { value: library.bookId }, '#tpPdf': { files: [{ name: 'MI.pdf', type: 'application/pdf', arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }] }
   };
-  const generatorResult = { addEventListener(name, fn) { this[name] = fn; }, querySelectorAll: () => [],
-    querySelector: () => ({ insertAdjacentHTML() {}, focus() {} }) };
-  const generatorStatus = { classList: { add() {}, remove() {} } };
+  const panels = new Map();
+  let resultHtml = '';
+  const generatorResult = {
+    addEventListener(name, fn) { this[name] = fn; },
+    get innerHTML() { return resultHtml + Array.from(panels.values(), panel => panel.outerHTML).join(''); },
+    set innerHTML(value) { resultHtml = value; panels.clear(); },
+    querySelectorAll: selector => selector === '[data-art-result]' ? [...panels.values()] : [],
+    querySelector(selector) {
+      if (selector === '[data-art-result]') return panels.values().next().value;
+      const id = selector.match(/^\[data-art-result="([^"]+)"\]$/)?.[1];
+      return id ? panels.get(id) : { insertAdjacentHTML() {}, focus() {} };
+    },
+    insertAdjacentHTML(_, markup) {
+      const type = markup.match(/data-art-result="([^"]+)"/)[1];
+      const panel = { dataset: { artResult: type }, outerHTML: markup, querySelector: () => ({}),
+        querySelectorAll: () => [], remove: () => panels.delete(type) };
+      panels.set(type, panel);
+    }
+  };
+  const generatorStatus = { classList: { add() {}, remove() {}, toggle() {} } };
   const buttons = [{}];
-  const generator = { hidden: false, querySelector: selector => selector === '[data-tp-action="save"]' ? buttons[0] : {}, querySelectorAll: () => [],
+  const generator = { hidden: false, querySelector: selector => selector.includes('data-tp-action="save"') ? buttons[0] : {}, querySelectorAll: () => [],
     addEventListener: (event, handler) => { generator[event] = handler; } };
   const writes = [];
   const notices = [];
@@ -812,17 +995,134 @@ function previewClient(service, { source = 'none', scope = 'Semester 1', editing
       const get = async path => { const found = state.plans.find(row => `teachingPlans/${row.id}` === path); return { exists: () => Boolean(found), data: () => found }; };
       const write = (path, data) => writes.push({ path, data });
       return fn({ get, set: write, update: write });
-    }
+    }, ...globals
   } });
   state.generatorIdentity = { classId: state.classId, subjectId: state.subjectId, academicYear: state.academicYear };
   vm.runInNewContext(frontend.slice(frontend.indexOf('const clean = '), frontend.indexOf('const idForScore = ')) +
     frontend.slice(frontend.indexOf('const gradeFromClassName = '), frontend.indexOf('const chapterTitleKey = ')) +
-    frontend.slice(frontend.indexOf('function refreshPlanSelection'), frontend.indexOf('function positionBookOptions')) +
+    frontend.slice(frontend.indexOf('function previewContext('), frontend.indexOf('function positionBookOptions')) +
+    frontend.slice(frontend.indexOf('async function generateArtsPlans('), frontend.indexOf('generator.addEventListener("input"')) +
     frontend.slice(frontend.indexOf('generator.addEventListener("input"'), frontend.indexOf('content.addEventListener("click"')), ctx);
-  const click = action => generator.click({ target: { closest: () => ({ dataset: { tpAction: action } }) } });
-  const selectAll = checked => generator.change({ target: { matches: value => value === '[data-tp-select-all]', checked } });
-  return { ctx, state, fields, writes, notices, requests, generatorResult, generatorStatus, click, selectAll, buttons };
+  const artPanel = type => selector => selector === '[data-art-result]' ? panels.get(type) : undefined;
+  const click = (action, type) => generator.click({ target: { closest: () => ({ dataset: { tpAction: action, artType: type }, closest: artPanel(type) }) } });
+  const selectAll = (checked, type) => generator.change({ target: { matches: value => value === '[data-tp-select-all]', checked, closest: artPanel(type) } });
+  return { ctx, state, fields, writes, notices, requests, generatorResult, generatorStatus, click, selectAll, buttons, panels };
 }
+
+function artsPreview(count, source, failure = '') {
+  const kinds = artTypes.slice(0, count);
+  const choices = kinds.map(artType => artFixture({ ...artRequest, artType, semesterScope: 'Semester 1' }));
+  const catalog = backend().send({ ...artRequest, action: 'get_arts_curriculum' }).arts;
+  const docs = choices.map(({ ref }, index) => ({
+    id: `book-${ref.subjectId}`, title: `Panduan ${ref.subjectName}`,
+    file: { name: `${ref.subjectName}.pdf`, type: 'application/pdf', arrayBuffer: async () => Uint8Array.of(index).buffer }
+  }));
+  const responses = {
+    send(raw, parsed) {
+      const request = JSON.parse(raw);
+      const choice = choices.find(row => row.request.artType === request.artType);
+      const book = docs.find(doc => doc.id === request.bookId);
+      const response = request.artType === failure ? { error: 'INSUFFICIENT_REFERENCE' } : choice.response;
+      const queue = source === 'library' ? [gem(JSON.stringify(response))] : [reply(response), reply(response), gem(JSON.stringify(response))];
+      return backend({ queue, ...(book ? { book: { name: firestorePath + 'digitalBooks/' + book.id,
+        fields: { ...bookFields, title: { stringValue: book.title } } } } : {}) }).send(raw, parsed);
+    }
+  };
+  const view = previewClient(responses, {
+    source, extractPdfText: async file => choices[docs.findIndex(doc => doc.file === file)].extractedText,
+    globals: {
+      artsOptions: catalog, checkedArtTypes: () => kinds,
+      semesterLabels: ['Semester 1', 'Semester 2'], selectedOption: () => '',
+      artSources: { querySelector(selector) {
+        const doc = docs.find(doc => selector.includes(doc.id.slice(5)));
+        return { querySelector: key => key === '[data-art-book]' ? { value: doc.id } : { files: [doc.file] } };
+      } },
+      preserveArtsReferences() {}
+    }
+  });
+  const { state } = view;
+  state.books = docs;
+  state.subjectId = 'subject-art';
+  state.artDrafts = new Map();
+  state.artFailures = new Map();
+  Object.assign(state.generatorIdentity, { ...artRequest, subjectId: state.subjectId });
+  const { artType, action, sourceType, extraPrompt, semesterScope, ...identity } = state.generatorIdentity;
+  state.generatorIdentity = identity;
+  return { ...view, kinds, choices, restoreProvider: () => { failure = ''; } };
+}
+
+for (const source of ['none', 'library', 'upload_pdf']) for (const count of [1, 2, 4]) {
+  test(`3.3: UI menghasilkan dan menyimpan ${count} jenis seni terpisah (${source})`, async () => {
+    const view = artsPreview(count, source);
+    const { state, kinds, choices, requests, writes } = view;
+    await view.click('submit');
+    assert.equal(state.artDrafts.size, count);
+    const payloads = requests.map(({ init }) => JSON.parse(init.body));
+    assert.deepEqual(payloads.map(p => p.artType), kinds);
+    if (source === 'library') assert.deepEqual(payloads.map(p => p.bookId), kinds.map(id => `book-${id}`));
+    if (source === 'upload_pdf') assert.deepEqual(payloads.map(p => p.extractedText), choices.map(row => row.extractedText));
+    for (const payload of payloads) assert(!('artThemeIds' in payload));
+    assert.deepEqual([...view.panels.keys()], kinds);
+    for (const type of [...kinds].reverse()) {
+      const draft = state.artDrafts.get(type);
+      assert.equal(draft.plan.art.type, type);
+      assert(view.panels.get(type).outerHTML.includes(draft.plan.cp));
+      assert.match(view.panels.get(type).outerHTML, /Capaian Pembelajaran.*Tujuan Pembelajaran.*IKTP/);
+      assert(draft.plan.items.every(item => item.materialId.startsWith(type)));
+      await view.click('save', type);
+      assert(!view.panels.has(type));
+    }
+    assert.equal(state.artDrafts.size, 0);
+    assert.equal(new Set(writes.map(row => row.path)).size, count);
+    assert.deepEqual(writes.map(({ data }) => data.art.type), [...kinds].reverse());
+    assert(writes.every(row => row.path.startsWith('teachingPlans/') && !('extractedText' in row.data)));
+  });
+}
+
+test('3.3: pilihan kosong atau sumber belum sesuai ditolak sebelum request', async () => {
+  const empty = artsPreview(0, 'none');
+  await empty.click('submit');
+  assert.match(empty.generatorStatus.textContent, /minimal satu jenis seni/);
+  assert.equal(empty.requests.length, 0);
+  const missing = artsPreview(2, 'library');
+  missing.state.books = missing.state.books.slice(0, 1);
+  await missing.click('submit');
+  assert.match(missing.generatorStatus.textContent, /Pilih buku Pustaka Digital/);
+  assert.equal(missing.requests.length, 0);
+});
+
+test('3.3: panel gagal dapat dicoba ulang setelah jenis yang berhasil disimpan', async () => {
+  const view = artsPreview(2, 'library', 'seni-rupa');
+  await view.click('submit');
+  assert.equal(view.state.artDrafts.size, 1);
+  assert(view.state.artDrafts.has('seni-musik'));
+  assert.match(view.panels.get('seni-rupa').outerHTML, /PDF belum terbukti[\s\S]*Coba ulang Seni Rupa/);
+  await view.click('save', 'seni-musik');
+  assert.deepEqual(view.writes.map(row => row.data.art.type), ['seni-musik']);
+  assert.equal(view.panels.size, 1);
+  view.restoreProvider();
+  await view.click('retry-art', 'seni-rupa');
+  const payloads = view.requests.map(({ init }) => JSON.parse(init.body));
+  assert.deepEqual(payloads.map(row => [row.artType, row.bookId]), [
+    ['seni-rupa', 'book-seni-rupa'], ['seni-musik', 'book-seni-musik'], ['seni-rupa', 'book-seni-rupa']
+  ]);
+  assert(!view.state.artFailures.size);
+  await view.click('save', 'seni-rupa');
+  assert.deepEqual(view.writes.map(row => row.data.art.type), ['seni-musik', 'seni-rupa']);
+});
+
+test('3.3: memilih bab dalam satu panel tidak mengubah seleksi panel lain', async () => {
+  const view = artsPreview(2, 'none');
+  await view.click('submit');
+  const otherCount = view.state.artDrafts.get('seni-musik').selected.size;
+  view.selectAll(false, 'seni-rupa');
+  assert.equal(view.state.artDrafts.get('seni-rupa').selected.size, 0);
+  assert.equal(view.state.artDrafts.get('seni-musik').selected.size, otherCount);
+  await view.click('save', 'seni-rupa');
+  await view.click('save', 'seni-musik');
+  assert.deepEqual(view.writes.map(row => row.data.art.type), ['seni-musik']);
+  assert(view.panels.has('seni-rupa'));
+});
 
 for (const source of ['none', 'library', 'upload_pdf']) test(`1B.2: preview has fixed CP caveat for ${source} even without AI notes`, async () => {
   const result = { cp: plan.cp, items: plan.items };
@@ -901,7 +1201,7 @@ for (const subjectName of ['Quran Hadits', 'Al Quran Hadis', "Al-Qur'an Hadits",
     const injected = pilotItems.slice(0, 4).reverse().map(item => ({ ...item, semester: 'Semester 2', chapterTitle: 'Judul palsu', pages: '999' }));
     const { res, providerCalls } = run({ ...pilot, subjectName }, { queue: [reply({ cp: 'CP buatan model', items: injected, notes: 'Sumber palsu' })] }, 'G');
     assert.equal(res.curriculum.subjectId, 'al-quran-hadis');
-  assert.equal(res.curriculum.version, 'mi-2025.3');
+  assert.equal(res.curriculum.version, 'mi-2025.4');
     assert.equal(res.curriculum.cp.pages, '13–14');
     assert.equal(res.curriculum.material.year, 2025);
     assert.match(res.curriculum.material.semesterBasis, /buku tidak memberi label semester/);
@@ -1108,7 +1408,7 @@ test('2.2: saving assessment through the source picker reuses a legacy chapter i
   const editor = {}, content = {};
   let handler, read, writes = 0;
   const ctx = { ...helpers, stableAssessmentId: async () => 'canonical-chapter', savedPlanItems: () => [reference],
-    state, editor, content, userUid: uid, userName: 'Guru Uji', db: {}, validClassSubject: () => true,
+    state, editor, content, userUid: uid, userName: 'Guru Uji', db: {}, validClassSubject: () => true, editorArt: () => null,
     chapterForm: { addEventListener: (_, cb) => { handler = cb; }, querySelector: () => ({}) },
     document: { querySelector: key => ({ value: fields[key] }) }, setNotice: message => { assert.equal(message, 'Bab berhasil disimpan.'); },
     readStageEditorRows: () => stages, serverTimestamp: () => 'timestamp', renderTabs() {}, doc: (_, __, id) => ({ id }),
@@ -1120,6 +1420,41 @@ test('2.2: saving assessment through the source picker reuses a legacy chapter i
   assert.equal(state.chapterId, old.id);
   assert.equal(state.chapters.length, 1);
   assert.deepEqual(structuredClone(state.chapters[0]), old);
+});
+
+test('3.3: bab manual sejudul tersimpan terpisah per jenis seni dan tidak mengganti bab lama', async () => {
+  const legacy = { id: 'legacy', classId: 'c', subjectId: 'art', academicYear: tp.academicYear, semester: item.semester,
+    title: item.chapterTitle, planItemKey: '', tpText: 'Bab lama' };
+  const state = { chapters: [legacy], editorSourceKey: '', editorAcademicYear: tp.academicYear };
+  const fields = { '#assessmentChapterId': '', '#assessmentChapterClass': 'c', '#assessmentChapterSubject': 'art',
+    '#assessmentChapterSemester': item.semester, '#assessmentChapterOrder': '1', '#assessmentChapterTitle': item.chapterTitle,
+    '#assessmentChapterTp': 'TP manual', '#assessmentChapterIktp': 'IKTP manual' };
+  let handler;
+  const stored = new Map([[legacy.id, legacy]]);
+  const ctx = { state, editor: {}, content: {}, db: {}, userUid: uid, userName: 'Guru', editorArt: () => null,
+    validClassSubject: () => true, renderTabs() {}, semesterNumber: value => Number(value.slice(-1)),
+    readStageEditorRows: () => stages, serverTimestamp: () => 'timestamp', chapterTitleKey: helpers.normalizedTitle,
+    stableAssessmentId: (kind, parts) => helpers.stableAssessmentId(kind, parts, crypto),
+    chapterForm: { addEventListener: (_, cb) => { handler = cb; }, querySelector: () => ({}) },
+    document: { querySelector: key => ({ value: fields[key] }) }, setNotice: message => assert.equal(message, 'Bab berhasil disimpan.'),
+    doc: (_, __, id) => ({ id }), runTransaction: (_, fn) => fn({ get: async ({ id }) => ({ exists: () => stored.has(id), data: () => stored.get(id) }),
+      set: ({ id }, data) => stored.set(id, data) }) };
+  vm.runInNewContext(frontend.slice(frontend.indexOf('chapterForm.addEventListener("submit"'), frontend.indexOf('content.addEventListener("submit"')), ctx);
+  const makeArt = (type, name) => ({ classId: 'c', subjectId: 'art', art: { type, name } });
+  state.editorManualArt = makeArt('seni-tari', 'Seni Tari');
+  await handler({ preventDefault() {} });
+  const danceId = state.chapterId;
+  state.editorManualArt = makeArt('seni-musik', 'Seni Musik');
+  await handler({ preventDefault() {} });
+  const musicId = state.chapterId;
+  assert.notEqual(danceId, musicId);
+  assert.deepEqual(stored.get(danceId).art, { type: 'seni-tari', name: 'Seni Tari' });
+  assert.deepEqual(stored.get(musicId).art, { type: 'seni-musik', name: 'Seni Musik' });
+  state.editorManualArt = makeArt('seni-tari', 'Seni Tari');
+  await handler({ preventDefault() {} });
+  assert.equal(state.chapterId, danceId);
+  assert.equal(stored.size, 3);
+  assert.deepEqual(stored.get('legacy'), legacy);
 });
 
 test('2.2: removal checks live scores; an unprepared chapter can be removed without touching assessment', async () => {
@@ -1208,7 +1543,7 @@ test('2: preview keeps separate CP and book sources and locks CP editing', async
   assert.match(view.generatorResult.innerHTML, /Acuan materi: Buku Siswa/);
   assert.doesNotMatch(view.generatorResult.innerHTML, /data-tp-action="edit-cp"/);
   await view.click('save');
-  assert.equal(view.writes[0].data.curriculum.version, 'mi-2025.3');
+  assert.equal(view.writes[0].data.curriculum.version, 'mi-2025.4');
   assert.equal(view.writes[0].data.items[0].pages, '1–14');
 });
 test('1B.2: preview save rejects newly edited incomplete output', async () => {
@@ -1322,7 +1657,7 @@ for (const kind of ['manual','linked']) test(`2.3: edit ${kind} menjaga nilai 0,
   let handler, notice, current = prior, draft = stageList(2), scores = { a: { p1:0 } };
   const writes = [];
   const ctx = { state, editor:{}, content:{}, db:{}, renderTabs(){}, setNotice:message=>{notice=message;},
-    validClassSubject:()=>true, clean:s=>String(s ?? '').trim(), semesterNumber:s=>Number(s.slice(-1)), serverTimestamp:()=>0,
+    validClassSubject:()=>true, editorArt:()=>null, clean:s=>String(s ?? '').trim(), semesterNumber:s=>Number(s.slice(-1)), serverTimestamp:()=>0,
     doc:(_,name)=>name, idForScore:()=> 'c_m_chapter', readStageEditorRows:()=>draft,
     chapterForm:{ addEventListener:(_,fn)=>{handler=fn;}, querySelector:()=>({}) }, document:{querySelector:q=>({value:fields[q]})},
     runTransaction:(_,fn)=>fn({get:async name=>({exists:()=>true,data:()=>name==='assessmentChapters'?current:{scores}}),update:(name,data)=>writes.push({name,data})}) };

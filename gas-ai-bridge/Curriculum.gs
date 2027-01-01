@@ -1,6 +1,6 @@
 // Data kurasi; versi baru harus menyimpan identitas dan halaman sumbernya sendiri.
 const MI_CURRICULUM = {
-  version: 'mi-2025.3',
+  version: 'mi-2025.4',
   subjects: {
     'al-quran-hadis': {
       name: 'Al-Qur’an Hadis',
@@ -135,29 +135,29 @@ registerMiSubject('pjok', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', ['pjok'
   ['C', 312, 313, 'Sesuaikan keterampilan dan strategi gerak lintas situasi; evaluasi efektivitasnya, susun aturan partisipasi yang adil, dan praktikkan aktivitas untuk kebugaran dan kesehatan.']
 ]);
 registerMiSubject('seni-musik', 'Seni Musik', ['musik'], 'bskap', [
-  ['A', 238, 239, 'Eksplorasi bunyi dan unsur musik dengan mendengar serta meniru; tampilkan musik sederhana dan ceritakan pengalaman bermusik.'],
-  ['B', 239, 240, 'Kenali unsur musik dan ragam sumber bunyi; mainkan pola musik dan gunakan pengalaman bermusik untuk mencipta serta merefleksi.'],
-  ['C', 240, 241, 'Amati ragam musik dan unsur bunyi, kembangkan gagasan dan kekompakan dalam praktik, serta refleksikan dan bagikan pengalaman bermusik.']
+  ['A', 238, 239, 'Kenali nada dan irama lewat tubuh atau instrumen. Beri tanggapan sehari-hari atas praktik musik. Tirukan pola nada dan irama, kenali bunyi alat, serta cara memainkan dan membersihkannya. Ciptakan pola irama sederhana dan tunjukkan kegembiraan saat bermusik.'],
+  ['B', 239, 240, 'Kenali nada dan pola irama lewat tubuh atau instrumen. Beri umpan balik dengan istilah musik. Tirukan pola irama dan melodi, kenali ciri dan bunyi alat serta cara memainkan dan merawatnya. Ciptakan bunyi dengan tubuh atau alat setempat dan tunjukkan minat bermusik.'],
+  ['C', 240, 241, 'Terapkan nada, irama dan melodi dengan alat ritmis dan melodis. Tanggapi karya dan praktik memakai istilah musik yang tepat. Eksplorasi pola, tempo, melodi dan notasi, cari sumber bunyi setempat serta gunakan dan rawat alat sesuai bahannya. Kembangkan pola irama yang berakar pada kearifan lokal dan tunjukkan minat serta rasa ingin tahu.']
 ]);
 registerMiSubject('seni-rupa', 'Seni Rupa', ['rupa'], 'bskap', [
-  ['A', 246, 247, 'Amati unsur rupa di lingkungan dan eksplorasi alat serta bahan secara aman; buat dan ceritakan karya dari pengamatan atau pengalaman.'],
-  ['B', 247, 247, 'Gunakan unsur rupa, alat dan bahan untuk menampilkan pengalaman serta gagasan; apresiasi karya diri dan teman dan ceritakan prosesnya.'],
-  ['C', 247, 248, 'Amati, bandingkan dan susun unsur rupa secara sengaja; eksplorasi media, ciptakan karya, dan refleksikan pilihan artistik serta dampaknya.']
+  ['A', 246, 247, 'Kenali unsur rupa pada benda dan karya di sekitar. Renungkan dan apresiasi karya sendiri. Eksplorasi alat dan bahan. Buat karya dari pengalaman dan pengamatan lingkungan, lalu hubungkan karya dengan perasaan diri.'],
+  ['B', 247, 247, 'Identifikasi unsur rupa dan prinsip desain pada benda atau karya. Apresiasi karya diri dan teman dengan kosakata seni rupa. Uji alat, bahan dan prosedur penggunaannya. Ciptakan karya dari pengalaman dan pengamatan yang menyentuh perasaan atau mewakili harapan.'],
+  ['C', 247, 248, 'Jelaskan unsur rupa dan prinsip desain pada benda atau karya. Renungkan dan apresiasi karya diri dan teman dengan kosakata seni rupa. Uji variasi teknik penggunaan alat dan bahan. Wujudkan imajinasi dari pengalaman atau pengamatan menjadi karya yang mewakili minat.']
 ]);
 registerMiSubject('seni-tari', 'Seni Tari', ['tari'], 'bskap', [
-  ['A', 256, 257, 'Amati dan tirukan gerak tubuh sederhana, eksplorasi ruang dan gerak, serta bagikan kesan setelah menari.'],
-  ['B', 257, 258, 'Rangkai dan peragakan gerak di tempat maupun berpindah; eksplorasi unsur tari dan refleksikan proses bekerja sendiri atau bersama.'],
-  ['C', 258, 258, 'Telaah gerak dan unsur pendukung tari, susun serta tampilkan rangkaian gerak dengan pilihan artistik, dan refleksikan karya.']
+  ['A', 256, 257, 'Kenali tari sebagai komunikasi dan jelajahi gerak, ruang, tenaga dan waktu, di tempat dan berpindah. Kenali unsur itu dan ungkapkan pencapaian diri. Peragakan gerak dengan percaya diri dan etika penampil serta penonton. Rangkai gerak sederhana yang padu dan tunjukkan rasa ingin tahu serta antusiasme.'],
+  ['B', 257, 258, 'Amati latar bentuk penyajian tari dan coba unsur gerak dengan level serta arah hadap. Kenali unsur itu dan nilai pencapaian diri. Peragakan tari dengan kerja sama dan saling menghargai. Kembangkan gerak dengan perubahan level dan arah hadap serta tunjukkan rasa ingin tahu dan usaha.'],
+  ['C', 258, 258, 'Amati bentuk tari tradisi dan unsur pendukungnya untuk mengekspresikan diri. Kenali unsur pendukung dan nilai pencapaian dengan mempertimbangkan masukan. Tampilkan rangkaian gerak bersama dengan peran aktif. Susun gerak tradisi atau kreasi memakai desain kelompok dan tanggapi peristiwa sekitar melalui sajian tari.']
 ]);
 registerMiSubject('seni-teater', 'Seni Teater', ['teater'], 'bskap', [
-  ['A', 264, 264, 'Eksplorasi tubuh, ekspresi, dan suara dalam bermain peran sederhana; ceritakan pengalaman dan amati peran teman.'],
-  ['B', 264, 265, 'Gunakan tubuh, mimik dan vokal sesuai tokoh; berlatih dan memainkan cerita sederhana bersama, lalu refleksikan pengalaman.'],
-  ['C', 265, 266, 'Eksplorasi tokoh melalui pengamatan, permainan peran kelompok dan improvisasi; kemukakan penafsiran tokoh serta kembangkan kerja artistik bersama.']
+  ['A', 264, 264, 'Amati, tanggapi dan tirukan gerak serta suara untuk mengungkapkan emosi. Ceritakan pengalaman, emosi dan karya dengan bahasa sehari-hari. Kenali alat bantu permainan peran. Coba beragam peran dan mainkan lakon, serta ikuti arahan gerak dan lagu.'],
+  ['B', 264, 265, 'Kenali dasar pemeranan lewat peniruan dan gunakan gerak serta vokal yang sesuai. Kenali kaitan lingkungan dan pengalaman bermain. Pilih properti yang sesuai dengan tokoh. Amati ragam peran dan mainkan lakon cerita, serta kenali bentuk lakonnya.'],
+  ['C', 265, 266, 'Amati kebiasaan tokoh dan gunakan improvisasi berkelompok untuk melatih aksi, reaksi dan pengembangan cerita. Ungkapkan pendapat tentang tokoh dan watak. Identifikasi properti sesuai cerita. Mainkan berbagai peran dari hasil pengamatan, secara individu atau kelompok, berdasarkan minat dan pengalaman.']
 ]);
 registerMiSubject('koding-ka', 'Koding dan Kecerdasan Artifisial', ['koding dan ka', 'koding ka', 'coding dan ai', 'koding dan ai'], 'bskap', [
   ['C', 343, 343, 'Urai masalah sederhana dan tulis instruksi logis. Pahami teknologi dan keamanan informasi pribadi, buat konten digital, serta kenali manfaat, keterbatasan dan etika kecerdasan artifisial.']
 ]);
-registerMiSubject('seni-budaya', 'Seni dan Budaya', ['seni budaya', 'sbdp', 'seni budaya dan prakarya'], 'bskap', []);
+registerMiSubject('seni-budaya', 'Seni dan Budaya', ['seni budaya', 'sbdp', 'sbk', 'seni budaya dan prakarya', 'seni budaya keterampilan', 'seni budaya dan keterampilan', 'seni dan budaya dan prakarya'], 'bskap', []);
 registerMiSubject('muatan-lokal', 'Muatan Lokal', ['mulok'], 'bskap', []);
 
 function btuChapter(grade, n, title, pages, topic, anchors) { return { id: `${grade}-${String(n).padStart(2, '0')}`, title, pages, topic, anchors }; }
@@ -452,6 +452,45 @@ function curriculumProvenance(reference, selectedPdf) {
       selectedPdf ? { material: { kind: 'teacher_pdf', title: selectedPdf, verification: 'teacher_selected' } } :
         { materialStatus: 'draft', bookCatalog: reference.bookCatalog })
   };
+}
+
+const ART_GUIDES = {
+  'seni-rupa': 'https://drive.google.com/file/d/1sZQ8f_P3GlLwo5wYbu02pBa7clfswIjl/view',
+  'seni-musik': 'https://drive.google.com/file/d/1yEKYWTAOxcM0AxU86YAp6c31CfUktZY2/view',
+  'seni-tari': 'https://drive.google.com/file/d/1CJw6vhxLloix-GCnq6TjBX8O2WtmYbVK/view',
+  'seni-teater': 'https://drive.google.com/file/d/1JHJg7xGJbM3KMDHN3KU2FMyMZgp0jX5R/view'
+};
+const ART_ELEMENTS = ['Mengalami', 'Merefleksikan', 'Berpikir dan Bekerja Artistik', 'Menciptakan', 'Berdampak'];
+
+function isArtsSubject(subjectName) {
+  return typeof subjectName === 'string' && MI_SUBJECT_KEYS.get(curriculumKey(subjectName)) === 'seni-budaya';
+}
+
+function artsCurriculum(artType, phase, grade, scope) {
+  if (typeof artType !== 'string' || !Object.prototype.hasOwnProperty.call(ART_GUIDES, artType)) return null;
+  const subject = MI_CURRICULUM.subjects[artType];
+  const reference = lookupCurriculum(subject.name, phase, grade, scope, 'none');
+  if (!reference?.cp || !reference.materials) return null;
+  return {
+    ...reference,
+    guide: { title: `Panduan Mata Pelajaran ${subject.name} BSKAP 2025`, url: ART_GUIDES[artType] }
+  };
+}
+
+function artSelection(body, phase, grade, scope) {
+  const reference = artsCurriculum(body.artType, phase, grade, scope);
+  if (!reference) return null;
+  const { artThemeIds: ids, artExtraTheme: extra = '' } = body;
+  if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+      typeof extra !== 'string' || extra.length > 300) return null;
+  const chapters = reference.materials.chapters.filter(chapter => ids.includes(chapter.id));
+  if (chapters.length !== ids.length) return null;
+  return { reference, chapters, extra: extra.trim() };
+}
+
+function artsPdfTypes(text) {
+  const normalized = ` ${curriculumKey(text)} `;
+  return Object.keys(ART_GUIDES).filter(id => normalized.includes(` ${id.replace('-', ' ')} `));
 }
 
 function validateCuratedItems(result, chapters) {

@@ -1,6 +1,6 @@
 # WONG MIT v2 - ARCHITECTURE
 
-Baseline frontend produksi `f042bbb`. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
+Baseline frontend produksi Sprint 3.3. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
 
 ## Struktur dan modul
 
@@ -24,7 +24,10 @@ Baseline frontend produksi `f042bbb`. WONG MIT berjalan sebagai SPA statis HTML,
 
 ## AI Bridge dan sumber buku
 
-- `generate_tp_cp` dan `generate_stages` menerima Firebase ID token di body POST. GAS memeriksa token, akun dan pencabutan sesi melalui Firebase Auth REST, lalu membaca profil dan katalog terkait memakai token pengguna melalui Firestore REST. Akses generator memerlukan akun aktif dengan peran yang diizinkan. Konfigurasi provider berada di Script Properties.
+- Frontend menetapkan URL web app produksi melalui `AI_ENDPOINT` di `js/pages/penilaian.js`. URL terkini tercatat di [dokumentasi endpoint produksi](../gas-ai-bridge/README.md#endpoint-produksi).
+- `generate_tp_cp`, `generate_stages`, dan `get_arts_curriculum` menerima Firebase ID token di body POST. GAS memeriksa token, akun dan pencabutan sesi melalui Firebase Auth REST, lalu membaca profil dan katalog terkait memakai token pengguna melalui Firestore REST. Akses memerlukan akun aktif dengan peran yang diizinkan. Konfigurasi provider berada di Script Properties.
 - Jalur teks mencoba provider yang dikonfigurasi dalam urutan Groq → OpenRouter → Gemini. Respons generator divalidasi sebelum diterima. Bila AI tahapan gagal, frontend dapat menawarkan draf lokal berlabel khusus dan menjaga suntingan guru. Permintaan TP/CP dari PDF mempertahankan sumber yang dipilih.
-- **Tanpa Buku** memakai dataset `mi-2025.3` apabila ada kecocokan. Dataset menyimpan ringkasan CP per fase, edisi dan urutan materi per kelas/semester, serta metadata sumber. CP kurasi adalah ringkasan sumber resmi. Materi di luar kurasi menghasilkan draf yang perlu ditinjau guru.
+- **Tanpa Buku** memakai dataset `mi-2025.4` apabila ada kecocokan. Dataset menyimpan ringkasan CP per fase, edisi dan urutan materi per kelas/semester, serta metadata sumber. CP kurasi adalah ringkasan sumber resmi. Materi di luar kurasi menghasilkan draf yang perlu ditinjau guru.
+- **Seni dan Budaya** memakai satu master mapel. Guru dapat memilih beberapa jenis seni dari katalog terautentikasi `get_arts_curriculum`. Setiap jenis memakai satu permintaan Generate TP/CP dan satu sumber sesuai jenis. Bridge memakai seluruh bab yang dipetakan untuk kelas, fase, dan semester. Ringkasan CP tetap mengikuti akhir fase. Hasil ditinjau dan disimpan per jenis.
+- Di tab Bab & TP/CP, pemilih jenis seni mengatur bab, acuan aktif per semester, Tahapan, ekspor, dan pengajuan Pustaka untuk jenis yang sedang dibuka. Pilihan acuan disimpan per jenis di browser, dengan pilihan lama dan bab yang sudah tertaut sebagai acuan awal. Input Nilai dan Rekap Siap RDM tetap mencakup seluruh penilaian pada master mapel.
 - **Upload PDF Lokal** mengekstrak teks di browser dengan PDF.js. Bridge menerima konteks teks hingga 45.000 karakter. **Pustaka Digital** mengirim ID entri katalog. Bridge mengambil metadata Drive, memvalidasi lokasi PDF dalam folder yang diizinkan, lalu mengirim lampiran hingga 18 MiB ke Gemini. Kedua mode PDF tetap memakai buku pilihan guru tanpa beralih ke mode Tanpa Buku. Firestore menyimpan teks hasil dan metadata, tanpa file PDF atau base64.

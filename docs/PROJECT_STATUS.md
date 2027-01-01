@@ -1,6 +1,13 @@
 # WONG MIT v2 - PROJECT STATUS
 
-## Checkpoint aktif — 1 Januari 2027
+## Checkpoint aktif — 2 Januari 2027
+
+- **Sprint 3.3 · Integrasi Kurikulum Seni dan Budaya.** Pengguna menyetujui seluruh koreksi setelah UAT lokal. Frontend dirilis dari `main` di [GitHub Pages WONG MIT](https://mitanbihulathfal.github.io/wongmit/).
+- Guru dapat memilih beberapa jenis seni. Bab ditentukan otomatis dari kurasi, dengan pratinjau, penyimpanan, acuan aktif, bab manual, dan publikasi yang terpisah per jenis. Persetujuan Pustaka memuat ulang Koleksi. Dropdown jenis seni dan aksi Daftar Bab disesuaikan untuk desktop dan HP.
+- Verifikasi sebelumnya mencatat 317 tes Node dan 11 skenario Firestore Emulator lulus. Chrome lokal dengan data tiruan mencakup desktop 1264 px dan HP 320, 390, serta 430 px. Pemeriksaan ekspor sebelumnya mencakup dua DOCX dan dua PDF. Catatan ini merujuk pada pengujian lokal sebelum rilis.
+- Frontend memakai [endpoint GAS produksi](../gas-ai-bridge/README.md#endpoint-produksi). Rilis frontend ini tidak memerlukan perubahan konfigurasi atau deployment GAS dan Firestore Rules.
+
+## Checkpoint sebelumnya — 1 Januari 2027
 
 - Baseline produksi `f042bbb` pada `main` di `mitanbihulathfal/wongmit`. Migrasi dari v1 ke Firebase Auth, Cloud Firestore (`wongmit-app`), dan [GitHub Pages di link utama](https://mitanbihulathfal.github.io/wongmit/) selesai.
 - **Sprint 3.2 · `1b5cd2c`.** Acuan TP/CP per semester dipilih melalui Lihat / Edit TP/CP. Tampilan HP diringkas dan Input Nilai menampilkan P1, P2, dan seterusnya dengan keterangan serta pemilih pertemuan untuk pengisian massal. Pustaka menyatukan buku dengan perangkat ajar terbit, mendukung Square/List dan revisi dengan penggantian versi atomik.

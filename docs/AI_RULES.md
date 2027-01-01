@@ -2,7 +2,7 @@
 
 Version : 2.0 (Firebase & GitHub Pages)
 Status  : ACTIVE
-Baseline : f042bbb · 1 Januari 2027
+Baseline : Sprint 3.3 · 2 Januari 2027
 
 ---
 

@@ -11,6 +11,7 @@ export const hasTeachingTp = entries => entries.some(entry => text(entry.tp) || 
 export function teachingModel(entries, describePlan) {
   if (!hasTeachingTp(entries)) throw new Error("Belum ada TP bab tersimpan.");
   const plans = new Map();
+  const artTypes = new Set();
   const sorted = [...entries].sort(compareTeachingOrder);
   for (const { reference, semester } of sorted) {
     if (!reference) continue;
@@ -24,11 +25,14 @@ export function teachingModel(entries, describePlan) {
   }));
   const chapters = sorted.map(({ semester, reference, chapter, order, title, tp }) => {
     const item = reference?.item;
+    const art = reference?.plan.art;
+    const artName = art?.name || chapter?.art?.name;
+    if (artName) artTypes.add(artName);
     const legacy = [item?.tp, item?.iktp].filter(Boolean).join("\n");
     const label = reference ? title : `Bab ${order || "–"} — ${title || "Tanpa judul"} (manual)`;
     const stages = Array.isArray(chapter?.stages) ? chapter.stages : [];
     return {
-      semester, chapterTitle: label + (item?.pages ? ` · hlm. ${item.pages}` : ""),
+      semester, chapterTitle: [artName, label + (item?.pages ? ` · hlm. ${item.pages}` : "")].filter(Boolean).join(" · "),
       tp: item && text(tp) === legacy ? text(item.tp) : text(tp) || text(item?.tp),
       iktp: text(chapter?.iktpText) || text(item?.iktp),
       stages: stages.map((stage, i) => ({ label: text(stage?.label) || text(stage?.name) || `Pertemuan ${i + 1}`,
@@ -36,14 +40,14 @@ export function teachingModel(entries, describePlan) {
     };
   });
   const missing = chapters.filter(c => !c.stages.length || c.stages.some(s => !s.guide)).length;
-  return { references, chapters, missing };
+  return { references, chapters, missing, ...(artTypes.size ? { artTypes: [...artTypes] } : {}) };
 }
 
 const noGuide = "Panduan mengajar belum disusun.";
 const noReference = "Belum ada CP dan referensi kurikulum tersimpan untuk bab manual.";
 
 // Keep the existing text-only teachingPlans contract. No chapter objects or score maps are copied.
-export function libraryPlanText({ references, chapters, missing }) {
+export function libraryPlanText({ references, chapters, missing, artTypes }) {
   const terms = new Set(chapters.map(c => c.semester));
   const notes = references.map(r => `${r.scope} · Referensi\n${r.description}`);
   if (missing) notes.push(`${missing} bab belum memiliki panduan mengajar lengkap.`);
@@ -56,13 +60,13 @@ export function libraryPlanText({ references, chapters, missing }) {
     cp: references.map(r => `${r.scope}\n${r.cp || "Belum diisi."}`).join("\n\n") || noReference,
     sourceType: references.length === 1 ? references[0].sourceType : "none",
     sourceTitle: references.map(r => r.sourceTitle).filter(Boolean).join(" · "),
+    ...(artTypes?.length ? { artTypes } : {}),
     items: chapters.map(({ semester, chapterTitle, tp, iktp }) => ({ semester, chapterTitle, tp, iktp })),
     notes: notes.join("\n\n")
   };
 }
 
-export function teachingSections(entries, describePlan) {
-  const { references, chapters } = teachingModel(entries, describePlan);
+export function teachingSections(entries, describePlan, { references, chapters } = teachingModel(entries, describePlan)) {
   const sections = [{ heading: "B. Capaian Pembelajaran (CP) dan Referensi", level: 1 }];
   if (!references.length) sections.push({ paragraph: noReference });
   else sections.push({ widths: [15, 43, 42], rows: [["Cakupan", "Capaian Pembelajaran", "Referensi"],
@@ -159,14 +163,15 @@ export async function createTeachingDocument(format, identity, sections) {
   const cover = {
     logo: await loadLogoData(identity.coverLogoUrl ?? identity.logoUrl, { fallback: false }),
     school: identity.coverSchoolName ?? identity.schoolName,
-    subject: subjectName,
+    subject: [subjectName, ...(identity.artTypes || [])].filter(Boolean).join(" · "),
     context: teachingClassLine(identity),
     year: academicYear && !/^[-–—]$/.test(academicYear) ? academicLine : ""
   };
   const body = [
     { heading: "A. Identitas", level: 1 },
     { widths: [22, 4, 74], rows: [["Identitas", "", "Keterangan"], ["Pengajar", ":", teacherName || blank],
-      ["Kelas / Fase", ":", `${className} / ${phase || "–"}`], ["Mata Pelajaran", ":", subjectName], ["Tahun Ajaran", ":", academicYear || "–"]] },
+      ["Kelas / Fase", ":", `${className} / ${phase || "–"}`], ["Mata Pelajaran", ":", subjectName],
+      ...(identity.artTypes?.length ? [["Jenis Seni", ":", identity.artTypes.join(", ")]] : []), ["Tahun Ajaran", ":", academicYear || "–"]] },
     ...sections
   ];
   const nip = text(identity.headmasterNip);
@@ -179,7 +184,7 @@ export async function createTeachingDocument(format, identity, sections) {
   const logoData = await loadLogoData(identity.logoUrl);
   const address = text(identity.schoolAddress);
   const header = { title: "PERANGKAT AJAR", schoolName: identity.schoolName, schoolAddress: /^[-–—]$/.test(address) ? "" : address, academicLine, logoData };
-  const filename = cleanFilename(`Perangkat Ajar ${subjectName} ${className} ${academicYear}`) + `.${format}`;
+  const filename = cleanFilename(["Perangkat Ajar", subjectName, ...(identity.artTypes || []), className, academicYear].join(" ")) + `.${format}`;
   const blob = format === "docx" ? await teachingWord(header, body, signers, cover) : teachingPdf(header, body, signers, cover);
   return { filename, blob };
 }

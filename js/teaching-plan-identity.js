@@ -1,8 +1,19 @@
 export const normalizedTitle = value => String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
 
-export function referenceChoiceKey(uid, classId, subjectId, year, semester) {
-  return `wongmit.assessment.reference:${JSON.stringify([uid, classId, subjectId, year, semester])}`;
+const artsSubjectAliases = new Set(["seni dan budaya", "seni budaya", "sbdp", "sbk", "seni budaya dan prakarya",
+  "seni budaya keterampilan", "seni budaya dan keterampilan", "seni dan budaya dan prakarya"]);
+export const isArtsSubject = value => artsSubjectAliases.has(normalizedTitle(String(value ?? "").replace(/[^\p{L}\p{N}]+/gu, " ")));
+
+export function matchingArtsPdf(title, type) {
+  const names = String(title || "").toLowerCase().replace(/[^a-z]+/g, " ").match(/\bseni (?:rupa|musik|tari|teater)\b/g);
+  return !names || names.includes(type.replace("-", " "));
 }
+
+export function referenceChoiceKey(uid, classId, subjectId, year, semester, artGroup = "") {
+  return `wongmit.assessment.reference:${JSON.stringify([uid, classId, subjectId, year, semester, ...(artGroup ? [artGroup] : [])])}`;
+}
+
+export const planArtGroup = plan => plan?.art?.type || "legacy";
 
 export function activePlanId(plans, semester, preferred, itemSemester) {
   const eligible = plans.filter(plan => (plan.items || []).some((item, index) => itemSemester(item, plan.semesterScope, index) === semester));
@@ -11,8 +22,10 @@ export function activePlanId(plans, semester, preferred, itemSemester) {
 
 export function planSourceKey(plan) {
   const material = plan.curriculum?.material;
-  if (plan.sourceType === "none") return material?.kind === "curated_book" ? `curated:${material.id}:${material.edition}` : "draft";
-  return material?.selectionKey || "";
+  const source = plan.sourceType === "none" ? (material?.kind === "curated_book" ? `curated:${material.id}:${material.edition}` : "draft") :
+    material?.selectionKey || "";
+  const art = plan.art;
+  return art ? JSON.stringify([source, art.type, [...(art.selectionIds || art.themes.map(theme => theme.id))].sort(), normalizedTitle(art.extra)]) : source;
 }
 
 export const samePlanScope = (plan, other) => ["className", "subjectId", "academicYear", "semesterScope", "sourceType"].every(key => plan[key] === other[key]);
@@ -113,5 +126,6 @@ export function sourcePlanLabel(plan) {
   const material = plan.curriculum?.material;
   const book = material?.title || plan.sourceTitle || (plan.sourceType === "none" ? "Tanpa Buku · Draf" : "PDF pilihan guru");
   const edition = material?.year && !book.includes(String(material.year)) ? ` · edisi ${material.year}` : "";
-  return `${book}${edition} · ${plan.semesterScope || "Cakupan belum diketahui"}`;
+  const art = plan.art ? `${plan.art.name} · ${plan.art.themes.map(theme => theme.title).join(", ")} · ` : "";
+  return `${art}${book}${edition} · ${plan.semesterScope || "Cakupan belum diketahui"}`;
 }

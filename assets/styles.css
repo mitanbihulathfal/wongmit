@@ -1229,6 +1229,14 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .tp-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .875rem; }
 .tp-generator-body .tp-check { display: flex; align-items: flex-start; gap: 8px; font-size: .875rem; cursor: pointer; }
 .tp-generator-body .tp-check input[type="checkbox"] { flex: none; width: 1.15rem; height: 1.15rem; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: #267d61; }
+.tp-arts { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tp-arts legend { margin-bottom: 6px; font-size: .875rem; font-weight: 700; }
+.tp-art-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; }
+.tp-art-types .tp-check { min-height: 32px; align-items: center; }
+.tp-arts > [role="status"] { margin: 4px 0 0; }
+.tp-arts > [role="status"]:empty { display: none; }
+.tp-art-sources { display: grid; gap: 10px; min-width: 0; }
+.tp-art-sources label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; font-size: .875rem; font-weight: 700; }
 .tp-active-references { margin: 10px 0; }
 .tp-active-references label, .tp-active-references select { min-width: 0; max-width: 100%; }
 [data-theme="dark"] .tp-reference { background: #182f46; color: #dceeff; border-color: #547e9e; }
@@ -1238,6 +1246,12 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .tp-no-book-warning { background: #fff4d5; border: 1px solid #e9c66d; border-left: 5px solid #d99a16; border-radius: 6px; color: #634408; font-size: 13px; font-weight: 700; line-height: 1.5; margin: -6px 0 0; padding: 10px 12px; }
 .tp-generator-status.is-error { color: #ad3348; }
 .tp-generator-result, .tp-result { display: grid; gap: 9px; }
+.tp-art-result { margin-top: 8px; padding: 0 12px; border: 1px solid #dce4ed; border-radius: 7px; }
+.tp-art-result > summary { padding: 11px 0; cursor: pointer; }
+.tp-art-result > summary > span { margin-left: 8px; font-size: .85rem; }
+.tp-art-result-error { display: grid; justify-items: start; gap: 8px; padding-bottom: 10px; }
+.tp-art-review { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tp-art-save { margin: 10px 0; }
 .tp-result h3 { margin: 8px 0 0; }
 .tp-result > p { background: #f6f9fc; border: 1px solid #dce4ed; border-radius: 7px; line-height: 1.5; margin: 0; padding: 12px; white-space: pre-wrap; }
 .tp-result article h4 { margin: 0 0 8px; }
@@ -1295,6 +1309,7 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 [data-theme="dark"] .tp-regenerate-button { background: #203a2a; border-color: #477451; color: #c7f0ce; }
 [data-theme="dark"] .tp-regenerate-button:hover { background: #294a34; }
 [data-theme="dark"] .tp-result > p, [data-theme="dark"] .tp-result article, [data-theme="dark"] .tp-saved-list article { background: #203247; border-color: #40566e; }
+[data-theme="dark"] .tp-art-result { border-color: #40566e; }
 @media (max-width: 640px) {
   .assessment-toolbar { align-items: flex-start; flex-direction: column; }
   .assessment-toolbar-actions { width: 100%; }
@@ -2090,6 +2105,8 @@ html[data-theme="dark"] .assessment-table thead .assessment-stage-type--sumatif 
 #planDetail :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 18px; background:var(--wash); font-size:13px; }
 #planDetail footer { flex-wrap:wrap; justify-content:flex-end; }
 #planDetail footer > [role="status"] { flex:1 1 150px; }
+.plan-review-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 18px; background:var(--wash); border-top:1px solid var(--edge); }
+.plan-review-confirm p { flex:1 1 100%; margin:0; }
 #planDetail .plan-download-icon { display:none; }
 @media (max-width:640px) {
   #planDetail .plan-publication-actions { gap:4px; padding:8px; }
@@ -2164,6 +2181,27 @@ html[data-theme="dark"] .assessment-table thead .assessment-stage-type--sumatif 
   .assessment-plan-saved h2 { font-size: 12px; }
   .assessment-page .assessment-downloads { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 5px; }
   .assessment-page .assessment-downloads button[data-assessment-action] { font-size: 11px; }
+}
+.assessment-page .assessment-downloads--art { grid-template-columns: 44px minmax(0, 1fr); width: min(100%, 15rem); }
+.assessment-page .assessment-downloads--art button[data-assessment-action=submit-teaching] { white-space: nowrap; }
+.assessment-page .assessment-downloads--art-picker { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1.25fr); width: min(100%, 22rem); }
+.assessment-page .assessment-art-header { grid-template-columns: max-content minmax(0, 1fr); align-items: center; }
+.assessment-art-header > div:first-child { grid-column: 1 / -1; }
+.assessment-page .assessment-art-manual { min-height: 44px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.assessment-art-manual span:last-child { display: none; }
+.assessment-page .assessment-art-picker { width: 100%; min-width: 0; min-height: 44px; padding-inline: 5px; border: 1px solid var(--gold); border-radius: 7px; background: #f2d483; color: #2a2314; font-size: 12px; font-weight: 700; }
+@media (max-width: 640px) {
+  .assessment-page .assessment-art-header { grid-template-columns: minmax(0, 1fr) max-content; }
+  .assessment-art-header > div:first-child { display: contents; }
+  .assessment-page .assessment-art-header h2 { grid-area: 1 / 1; font-size: 15px; margin: 0; }
+  .assessment-art-header p { grid-column: 1 / -1; }
+  .assessment-art-header .assessment-art-manual { grid-area: 1 / 2; padding-inline: 8px; }
+  .assessment-art-manual span:first-child { display: none; }
+  .assessment-art-manual span:last-child { display: inline; }
+  .assessment-art-header .assessment-downloads { grid-column: 1 / -1; }
+  .assessment-page .assessment-downloads--art-picker { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1.25fr); gap: 4px; }
+  .assessment-page .assessment-art-picker { font-size: 11px; }
+  .assessment-page .assessment-downloads--art button[data-assessment-action=submit-teaching] { padding-inline: 3px; }
 }
 
 .plan-cover { --cover-color: #183B59; background: linear-gradient(145deg, transparent 77%, #ffffff16 77%), var(--cover-color); border-top: 3px solid #d9b86c; min-width: 0; gap: 5px; }

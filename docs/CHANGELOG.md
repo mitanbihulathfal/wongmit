@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2 Januari 2027 — Sprint 3.3 · Rilis produksi
+
+- Generate TP/CP Seni dan Budaya menyediakan empat checkbox jenis seni. Guru mencentang minimal satu. Bab mengikuti kurasi kelas, fase, dan semester secara otomatis.
+- Pada Pustaka Digital dan Upload PDF Lokal, setiap jenis seni punya pilihan sumber sendiri. Hasil ditinjau dan disimpan per jenis. Draf menandai elemen CP fase yang belum terpetakan.
+- Acuan aktif, Tahapan, Formatif, Sumatif, ekspor DOCX/PDF, dan pengajuan Pustaka mengikuti jenis seni yang dibuka di tab Bab & TP/CP.
+- Pratinjau menampilkan panel per jenis seni. Percobaan ulang pada panel yang gagal mempertahankan hasil jenis lain.
+- Dropdown jenis seni berada di baris aksi Daftar Bab. Bab manual mengikuti jenis seni aktif dan mendukung judul yang sama pada jenis berbeda. Persetujuan Pustaka memakai konfirmasi di dalam dialog dan menampilkan publikasi di Koleksi.
+
 ## 1 Januari 2027 — Hotfix Dashboard
 
 - `f042bbb` menggantikan kartu persegi Dashboard dengan kartu horizontal. Penyesuaian Akses Cepat mengembalikan tampilan desktop tiga kolom dengan ikon, judul, dan keterangan. HP menampilkan dua kolom kartu horizontal ringkas dengan ikon dan nama menu. Perangkat Ajar tersedia di kedua lokasi Akses Cepat.

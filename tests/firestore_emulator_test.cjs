@@ -174,6 +174,25 @@ async function verifyPlans(testEnv) {
   assert.deepEqual((await score.get()).data(), { ...owner, scores });
   assert.equal((await legacy.get()).data().cp, 'Baru');
 
+  console.log('11. Persetujuan Seni dan Budaya memakai waktu server dan mempertahankan metadata');
+  const artId = 'tp_library_seni';
+  const arts = { ...context, subjectId: 'seni', subjectName: 'Seni dan Budaya', artTypes: ['Seni Tari'],
+    libraryStatus: 'pending', cp: 'CP Tari', items: [{ chapterTitle: 'Gerak tari', semester: 'Semester 1', tp: 'Mencipta gerak', iktp: 'Memperagakan gerak' }] };
+  await assertSucceeds(dbGuru.doc('teachingPlans/' + artId).set(arts));
+  const artReview = dbAdmin.doc('teachingPlans/' + artId);
+  await assertFails(artReview.update({ ...approve, reviewedAt: new Date(0) }));
+  await assertFails(artReview.update({ ...approveVersion, artTypes: ['Seni Musik'] }));
+  await assertFails(dbGuru.doc(artReview.path).update({ ...approveVersion, reviewedByUid: 'guru_uid' }));
+  await assertSucceeds(dbAdmin.runTransaction(async tx => {
+    assert.equal((await tx.get(artReview)).data().libraryStatus, 'pending');
+    tx.update(artReview, { ...approveVersion, reviewedByName: 'Admin', updatedAt: serverTimestamp() });
+  }));
+  const published = await assertSucceeds(dbGuru.collection('teachingPlans').where('libraryStatus', '==', 'approved').get());
+  const approvedArt = published.docs.find(row => row.id === artId).data();
+  assert.deepEqual(approvedArt.artTypes, arts.artTypes);
+  assert.deepEqual(approvedArt.items, arts.items);
+  assert.equal(approvedArt.reviewedByUid, 'admin_uid');
+
   console.log("ALL EMULATOR SECURITY TESTS PASSED");
 }
 

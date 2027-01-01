@@ -1,8 +1,23 @@
 # WONG MIT AI Bridge
 
 `Code.gs` adalah source lokal Google Apps Script untuk Generate TP/CP dan Tahapan
-Pertemuan. Source ini tidak otomatis tersinkron ke deployment. Rilis frontend
-dan GAS Sprint 1B.2 bersama agar kontrak autentikasi dan validasi cocok.
+Pertemuan. Deployment GAS dan GitHub Pages memakai siklus rilis masing-masing.
+
+## Endpoint produksi
+
+Frontend WONG MIT V2 memakai [web app GAS produksi](https://script.google.com/macros/s/AKfycbxLkdZGsZZXDStJnCxuX9wTruZepurZNC1HHRSIzO1HhHhFbJKVtD9PKlOJ3i6JYRys/exec)
+melalui konstanta `AI_ENDPOINT` di `js/pages/penilaian.js`. Deployment ini
+menggantikan deployment lama `AKfycbwn9Kn…` yang telah terhapus.
+
+## Sprint 3.3 — Seni dan Budaya (`mi-2025.4`)
+
+- Master Seni dan Budaya mengikuti struktur MI pada [KMA 1503/2025, lampiran hlm. 29–31](https://docs.paralegal.id/PERMEN/PERMENAG/KEPMENAG/2025/KEPMENAG-1503-2025.pdf#page=29). Folder Drive sekolah berisi surat pengantar KMA. Pemeriksaan bagian struktur MI memakai salinan lampiran yang ditautkan.
+- Ringkasan CP empat jenis seni untuk Fase A–C dicocokkan dengan [Kepka BSKAP 046/H/KR/2025, Lampiran II §XVIII](https://drive.google.com/file/d/1EUwVrW-ZlcRc5mTuuYPM3REZAeGdJQn8/view) dan panduan BSKAP 2025 di Drive sekolah untuk [Seni Rupa](https://drive.google.com/file/d/1sZQ8f_P3GlLwo5wYbu02pBa7clfswIjl/view), [Seni Musik](https://drive.google.com/file/d/1yEKYWTAOxcM0AxU86YAp6c31CfUktZY2/view), [Seni Tari](https://drive.google.com/file/d/1CJw6vhxLloix-GCnq6TjBX8O2WtmYbVK/view), dan [Seni Teater](https://drive.google.com/file/d/1JHJg7xGJbM3KMDHN3KU2FMyMZgp0jX5R/view). Bab memakai urutan dan sumber SIBI yang telah ada untuk kelas I–VI. Pembagian bab ke semester mengikuti pemetaan WONG MIT.
+- POST terautentikasi `get_arts_curriculum` menerima `subjectName`, `className`, `grade`, dan `phase`. Bridge mengembalikan empat jenis seni beserta ringkasan CP, referensi, dan tema berlabel semester dari dataset yang sama dengan generator. Permintaan katalog berjalan tanpa provider AI.
+- Guru mencentang satu sampai empat jenis seni. Frontend mengirim satu `generate_tp_cp` per jenis dengan `artType` kanonik dan `extraPrompt` opsional. Backend mengambil seluruh bab dari kelas, fase, dan semester yang diminta. Daftar `artThemeIds` dan `artExtraTheme` dari generator lama diabaikan pada aksi ini. Bridge menetapkan CP dan satu pasangan TP/IKTP per bab, lalu menandai elemen CP fase yang belum terpetakan dalam draf. Guru meninjau serta menyimpan hasil per jenis seni.
+- Dalam mode Pustaka Digital atau Upload PDF Lokal, guru menentukan sumber untuk setiap jenis yang dicentang. Bridge memeriksa penanda disiplin dan bukti relevansi per bab. Kutipan unggahan lokal dicocokkan dengan teks ekstraksi. Kutipan dari PDF Pustaka diusulkan Gemini dan perlu ditinjau guru. Pemetaan semester tetap memakai kurasi WONG MIT. PDF dengan bukti tidak cukup ditolak untuk jenis terkait.
+- `generate_stages` menerima `artType` dengan satu ID bab tertaut dalam `artThemeIds` dan konteks tambahan lama bila tersedia. Bridge mencocokkan metadata itu dengan CP fase dan meminta praktik sesuai jenis seni, umpan balik formatif, dan sumatif berbasis TP/IKTP. Bab lama dan manual tanpa metadata tetap memakai alur lama.
+- Rilis frontend 2 Januari 2027 memakai deployment GAS produksi versi 26, **Sprint 3.3 - Koreksi Multi Jenis Seni**. Pengguna menyetujui koreksi setelah UAT lokal dengan endpoint tersebut. `Code.gs` dan `Curriculum.gs` versi `mi-2025.4` di repositori merekam kontrak dan dataset Sprint 3.3. Rilis frontend ini tidak memperbarui deployment GAS.
 
 ## Sprint 2 — kurasi MI versi `mi-2025.1`
 
@@ -42,7 +57,7 @@ daftar ayat, dan setiap IKTP bisa diamati. Tinjau preview tanpa menyimpan.
 
 ## Kontrak dan batas akses
 
-- Kedua generator mengirim JSON melalui POST `text/plain;charset=utf-8`. Firebase
+- Generator dan katalog seni mengirim JSON melalui POST `text/plain;charset=utf-8`. Firebase
   ID token dari sesi pengguna hanya ikut body HTTP, bukan URL, state rencana ajar,
   Firestore, atau prompt. Body dibatasi 320 KiB UTF-8.
 - GAS memverifikasi token dengan Firebase Auth REST `accounts:lookup`, lalu
@@ -168,7 +183,7 @@ Pantau kuota saat rollout. Mock lokal bukan bukti ketersediaan layanan produksi.
 | Deployment ID | Versi | Kaitan |
 | --- | --- | --- |
 | `AKfycbwSliKXLLQcG38goGCRd75ydt3T4WFXXu0fhmJR_wNl` | HEAD | Entri pengembangan; bukan `AI_ENDPOINT`. |
-| `AKfycbwn9Kn_WJx2g_mSKvRBNEjXMeFeAaSXfBxGT74mvoLHDXPPB_yfrrSXaLRlPwd3gk-6QQ` | 13 | Cocok dengan `AI_ENDPOINT` di `js/pages/penilaian.js`. |
+| `AKfycbwn9Kn_WJx2g_mSKvRBNEjXMeFeAaSXfBxGT74mvoLHDXPPB_yfrrSXaLRlPwd3gk-6QQ` | 13 | Endpoint frontend saat audit. Deployment ini sudah terhapus dan tercatat di sini sebagai riwayat. |
 | `AKfycbxvjULJTCetER-1Dngj0Cghs7HYA_a3j33RYmNOuTOSNx_379eMDq_lUm02N_3lebWavQ` | 1 | Deployment lama, Tahapan Gemini saja. |
 
 - HEAD dan versi 13 identik byte-for-byte: `Kode.js` tanpa autentikasi
