@@ -21,7 +21,8 @@ Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML
 
 - `js/notifications.js` membaca subkoleksi pribadi melalui satu listener badge per akun, yang juga memasok filter Belum Dibaca pada panel. Filter Semua dan Aktivitas memasang listener sepuluh entri selama panel terbuka. Halaman lengkap memakai cursor Firestore, 20 entri per halaman. Tautan membawa parameter kelas, mapel, bab, atau tanggal di hash aplikasi.
 - `js/account-activity.js` menulis aktivitas sesudah login berhasil atau bersama aksi yang disimpan dalam batch/transaksi. Aksi Absensi, PR milik sendiri, dan tinjauan Pustaka menulis antrean tervalidasi Rules pada commit yang sama dengan sumbernya.
-- `gas-ai-bridge/Notifications.gs` berjalan dari clock trigger dengan akun layanan, REST Firestore, dan FCM HTTP v1. Modul mempunyai jadwal, antrean, dan Script Properties sendiri. `doPost` AI Bridge tetap memakai jalur yang ada.
+- `gas-ai-bridge/Notifications.gs` menggunakan clock trigger `runNotificationScheduler` dengan interval 15 menit, akun layanan, REST Firestore, dan FCM HTTP v1. Modul mempunyai jadwal, antrean, dan Script Properties sendiri. `doPost` AI Bridge tetap memakai jalur yang ada.
+- Sejak hotfix `64c76d2`, pengingat absensi menampilkan daftar mapel per kelas dan mengirim kelas serta tanggal melalui tautan. Mapel Otomatis menentukan cakupan sesi berdasarkan penugasan akun.
 - `js/device-push.js` mengelola izin dan ikatan perangkat per akun. `firebase-messaging-sw.js` berada di root aplikasi sehingga cakupannya sesuai dengan `/wongmit/` pada GitHub Pages. Data push hanya memuat pengenal ikatan dan pengenal pesan, sedangkan detail tampil setelah pengguna membuka aplikasi.
 - Kebijakan retensi, langkah aktivasi, dan estimasi kuota tercatat di [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md).
 

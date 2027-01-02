@@ -14,7 +14,9 @@
 
 - Pengguna mengonfirmasi FCM HTTP v1 dan FCM Registration API aktif, kunci publik VAPID tersimpan, serta akun layanan dan Script Properties GAS tersedia.
 - Pengguna mengonfirmasi `Notifications.gs` sudah disimpan di GAS, Firestore Rules sudah diterbitkan, dan kedua indeks komposit `accountFeed` sudah berstatus Enabled.
-- Rilis ini memublikasikan frontend GitHub Pages. Pemasangan serta eksekusi trigger GAS, kuota aktual, dan push ke perangkat nyata masih perlu diverifikasi.
+- Frontend `781f0f7` dan hotfix `64c76d2` terbit di GitHub Pages. Hotfix menampilkan daftar mapel dan satu tautan per kelas yang membuka kelas serta tanggal lewat Mapel Otomatis.
+- Pengguna mengonfirmasi UAT produksi berhasil untuk pemberitahuan dan aktivitas akun, pengingat absensi individual, hotfix tautan absensi gabungan, dan push saat aplikasi ditutup. Rancangan trigger adalah `runNotificationScheduler` setiap 15 menit. Konfirmasi UAT mencakup hasil pengiriman, dengan rincian konfigurasi dan log eksekusi trigger belum ditinjau langsung.
+- Pemantauan kuota produksi melalui Firestore Usage dan riwayat eksekusi GAS masih terjadwal untuk 3–7 hari kegiatan sekolah normal.
 
 ## Referensi konfigurasi
 
@@ -49,5 +51,5 @@ Panel **Belum Dibaca** memakai hasil listener badge. Panel **Semua** dan **Aktiv
 - Node menjalankan 317 tes regresi dan 8 tes baru dengan mock scheduler dan service worker. Simulasi mencakup dua akun, tiga taraf absensi, mapel gabungan, guru pengganti, kegagalan baca, PR, deduplikasi, retry FCM, dan retensi.
 - Firestore Emulator lulus 11 skenario lama dan 4 skenario Sprint 3.4. Uji REST GAS lokal memakai data sintetis pada emulator dan respons FCM tiruan.
 - Chrome lokal memakai data dan SDK Firebase tiruan pada desktop 1280 px serta HP 320 dan 390 px dalam kombinasi terang dan gelap. Pemeriksaan mencakup badge, filter, pagination, tautan Absensi, pergantian tanggal WIB, registrasi token tiruan, penolakan izin, logout, dan pergantian akun.
-- Regresi Node untuk rilis frontend mencakup koreksi sintaks `readTime` di modul GAS. UAT perangkat nyata masih tertunda.
+- Regresi Node untuk rilis frontend mencakup koreksi sintaks `readTime` di modul GAS.
 - Audit akhir menjalankan ulang **329 tes Node** dan **15 skenario Rules Emulator**. Uji REST tambahan pada emulator memverifikasi 25 ID siswa, status valid, snapshot konsisten, dan sesi yang masih kurang ketika hanya ada catatan siswa lama. Mock browser API memverifikasi listener badge bersama dan urutan pencabutan perangkat.

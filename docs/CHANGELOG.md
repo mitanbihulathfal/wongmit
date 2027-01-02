@@ -1,17 +1,22 @@
 # CHANGELOG
 
-## Hotfix Sprint 3.4 · Tautan Absensi
+## Sprint 3.4 · Penutupan
+
+- Pengguna mengonfirmasi UAT produksi berhasil untuk pemberitahuan dan aktivitas akun, pengingat absensi individual, tautan absensi gabungan, dan push saat aplikasi ditutup. Sprint 3.4 selesai.
+- Pemantauan kuota selama 3–7 hari kegiatan sekolah normal masih terjadwal. Kalender Akademik & Hari Libur masuk Sprint 3.5.
+
+## Hotfix Sprint 3.4 · Tautan Absensi (`64c76d2`)
 
 - Pengingat absensi mencantumkan daftar mapel sebagai informasi dan menyediakan satu tautan **Buka Absensi** per kelas pada panel ringkas dan riwayat. Tautan membuka kelas dan tanggal, lalu Mapel Otomatis mengikuti penugasan guru seperti pada menu Absensi Harian.
 
-## 2 Januari 2027 — Sprint 3.4 · Rilis frontend
+## 2 Januari 2027 — Sprint 3.4 · Rilis frontend (`781f0f7`)
 
 - Lonceng menampilkan maksimal sepuluh entri dengan filter, indikator belum dibaca, dan akses ke riwayat berhalaman.
 - Jadwal mengajar dikelompokkan per kelas dan mapel. Pengingat absensi memakai sesi tersimpan, termasuk sesi gabungan dan guru pengganti. Taraf pengingat menggunakan pukul 08.15, 10.00, dan 12.00 WIB.
 - Pengingat PR mengikuti jendela WIB yang lama. Tinjauan Pustaka menambahkan antrean persetujuan atau penolakan dalam transaksi tinjauan yang sama.
 - Akun memiliki riwayat login, penyimpanan absensi, pembuatan PR, penyimpanan nilai dan perangkat ajar, serta pengajuan Pustaka.
 - Pengaturan akun menyediakan opsi push per browser. GAS memakai FCM HTTP v1 dan pembersihan Firestore terjadwal untuk riwayat.
-- Agregasi Firestore mengurangi pembacaan ulang catatan absensi. Pengguna mengonfirmasi konfigurasi Firebase/FCM, penyimpanan modul GAS, penerbitan Rules, dan status Enabled kedua indeks komposit `accountFeed`. Verifikasi push pada perangkat nyata masih menunggu UAT.
+- Agregasi Firestore mengurangi pembacaan ulang catatan absensi. Pada saat rilis, pengguna mengonfirmasi konfigurasi Firebase/FCM, penyimpanan modul GAS, penerbitan Rules, dan status Enabled kedua indeks komposit `accountFeed`.
 
 ## 2 Januari 2027 — Sprint 3.3 · Rilis produksi
 

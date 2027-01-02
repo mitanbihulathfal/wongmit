@@ -1,12 +1,14 @@
 # WONG MIT v2 - PROJECT STATUS
 
-## Checkpoint aktif — Sprint 3.4 · Rilis frontend
+## Checkpoint aktif — Sprint 3.4 · Selesai
 
 - Panel lonceng, badge, riwayat berhalaman, dan pengaturan notifikasi per browser tersedia di source utama. Riwayat menggabungkan pemberitahuan sistem dan aktivitas bermakna akun.
 - GAS menjadwalkan pemberitahuan mengajar, absensi, PR, dan hasil tinjauan Pustaka. Service worker melayani push FCM di path aplikasi GitHub Pages.
 - Audit akhir memakai hitungan Firestore untuk cakupan absensi, berbagi listener badge dengan panel Belum Dibaca, dan menutup listener global ketika sesi akun berubah. Perkiraan tambahan turun menjadi 3.500–8.000 read per hari pada asumsi sekolah yang sama.
 - Frontend dirilis dari `main` di GitHub Pages. Pengguna mengonfirmasi API FCM, VAPID, akun layanan dan Script Properties sudah dikonfigurasi, `Notifications.gs` sudah disimpan di GAS, Firestore Rules sudah terbit, dan kedua indeks komposit `accountFeed` sudah berstatus Enabled.
-- Verifikasi produksi Sprint 3.4 mencakup publikasi aset frontend. Status trigger penjadwal, kuota aktual, serta penerimaan push di perangkat nyata masih perlu diverifikasi. [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md)
+- Frontend Sprint 3.4 dirilis melalui `781f0f7`. Hotfix `64c76d2` menyediakan satu tautan Absensi per kelas dan menyerahkan penentuan mapel gabungan ke Mapel Otomatis. Aset kedua rilis telah dicocokkan dengan GitHub Pages.
+- Pengguna mengonfirmasi UAT produksi berhasil untuk pemberitahuan dan aktivitas akun, pengingat absensi individual, hotfix tautan absensi gabungan, dan push saat aplikasi ditutup.
+- Pemantauan kuota produksi selama 3–7 hari kegiatan sekolah normal masih terjadwal. Berikutnya adalah Sprint 3.5, Kalender Akademik & Hari Libur. [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md) · [Roadmap](ROADMAP.md)
 
 ## Checkpoint sebelumnya — Sprint 3.3 · 2 Januari 2027
 

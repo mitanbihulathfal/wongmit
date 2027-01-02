@@ -4,6 +4,8 @@ Versi : 2.0 (Project: `wongmit-app`)
 Status : ACTIVE (Tersinkronisasi dengan kode & `firestore.rules`)
 Baseline rilis : Sprint 3.4 · 2 Januari 2027
 
+Rules Sprint 3.4 sudah diterbitkan dan kedua indeks komposit `accountFeed` berstatus Enabled menurut konfirmasi pengguna. Hotfix `64c76d2` memakai konteks kelas dan tanggal pada tautan dari entri pengingat yang sudah ada.
+
 ---
 
 # PRINSIP UTAMA
