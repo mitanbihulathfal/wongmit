@@ -22,7 +22,7 @@
 
 ## Sprint 3.6 — Panduan Penyiapan dan Kesiapan Operasional WONG MIT
 
-- Panduan penyiapan dan kesiapan operasional dijadwalkan untuk sprint berikutnya.
+- Panduan tersedia di Pengaturan untuk Admin dan Kepala Madrasah. Operator mengonfirmasi seluruh UAT lokal berhasil. [Arsitektur Panduan Penyiapan](ARCHITECTURE.md#panduan-penyiapan-sprint-36)
 
 ## Backlog yang dipertahankan
 

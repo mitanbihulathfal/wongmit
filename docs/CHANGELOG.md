@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional WONG MIT
+
+- Admin dan Kepala Madrasah aktif dapat membuka panduan dari Pengaturan. Delapan tahapan lipat menyediakan instruksi, status konfirmasi, dan tautan ke modul sesuai hak akses.
+- Progres checklist manual disimpan per akun pada browser. Indikator otomatis menjelaskan kondisi field identitas dan format periode dari hasil baca Pengaturan yang ada. Pemeriksaan konfigurasi, UAT, dan backup dikonfirmasi operator.
+- Kolom Nama Madrasah di panel Sekolah memakai ID terpisah dari label topbar sehingga nama tersimpan tampil saat panel dibuka.
+- Operator mengonfirmasi seluruh UAT lokal berhasil. Panduan tampil sebagai banner emas yang ringkas di atas grid empat kartu Pengaturan, dengan tampilan untuk tema terang dan gelap.
+- Membuka dan menggunakan panduan menambah nol operasi serta listener Firestore.
+
 ## Hotfix Rekap · Filter mapel sesi absensi gabungan
 
 - Filter Rekap mencocokkan mapel dari `subjectId` atau array `subjectIds`. Sesi gabungan muncul saat salah satu mapelnya dipilih dan tetap dihitung satu kali pada Semua Mapel.

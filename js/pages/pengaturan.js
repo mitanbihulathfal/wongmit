@@ -10,6 +10,13 @@ import {
 import { db } from "../firebase-init.js";
 import { canManageCalendar } from "../academic-calendar.js";
 import { initCalendar, renderCalendar } from "./academic-calendar.js";
+import { academicGuideIndicator, canAccessSetupGuide, initSetupGuide, renderSetupGuide, schoolGuideIndicator } from "./setup-guide.js";
+
+export function settingsPanelFromHash(hash, profile) {
+  const panel = /^#pengaturan\?tab=(academic|school|system|guide)$/.exec(hash)?.[1];
+  if (panel === "guide" && !canAccessSetupGuide(profile)) return "";
+  return panel || "";
+}
 
 const BACKUP_COLLECTIONS = [
   "settings",
@@ -129,15 +136,23 @@ export function renderPengaturan(profile) {
         <span id="pengaturanAccessLabel" class="master-count">${isAdmin ? "Akses Admin" : canManageCalendar(profile) ? "Kelola Kalender" : "Mode Baca"}</span>
       </div>
 
-      <div id="settingsMenu" class="settings-menu-grid">
-        <button class="settings-menu-card" type="button" data-settings-menu="academic"><span class="settings-menu-icon" aria-hidden="true">◷</span><span class="settings-menu-content"><strong>Akademik</strong><small id="settingsAcademicSummary">Tahun Ajaran · Semester · Hari Libur</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
-        <button class="settings-menu-card" type="button" data-settings-menu="school"><span class="settings-menu-icon" aria-hidden="true">⌂</span><span class="settings-menu-content"><strong>Sekolah</strong><small id="settingsSchoolSummary">Nama Madrasah · Kepala Madrasah</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
-        <button class="settings-menu-card" type="button" data-settings-menu="system"><span class="settings-menu-icon" aria-hidden="true">⚙</span><span class="settings-menu-content"><strong>Sistem</strong><small id="settingsSystemSummary">Nama Aplikasi · Tagline · Versi · Maintenance</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
-        <button class="settings-menu-card ${isAdmin ? "" : "is-restricted"}" type="button" data-settings-menu="promotion" ${isAdmin ? "" : "disabled"}><span class="settings-menu-icon" aria-hidden="true">⇧</span><span class="settings-menu-content"><strong>Kenaikan &amp; Kelulusan</strong><small>Pergantian tahun ajaran dan arsip data siswa${isAdmin ? "" : " · Khusus admin"}</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
+      <div id="settingsMenu" class="settings-menu">
+        ${canAccessSetupGuide(profile) ? `<a class="settings-guide-banner" href="#pengaturan?tab=guide" data-settings-menu="guide">
+          <span class="settings-guide-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="6" rx="1.5"/><path d="m8 15 2.5 2.5L16 12"/></svg></span>
+          <span class="settings-guide-copy"><strong>Panduan Penyiapan</strong><small>Checklist kesiapan operasional WONG MIT</small></span>
+          <span class="settings-guide-arrow" aria-hidden="true">›</span>
+        </a>` : ""}
+        <div class="settings-menu-grid">
+          <button class="settings-menu-card" type="button" data-settings-menu="academic"><span class="settings-menu-icon" aria-hidden="true">◷</span><span class="settings-menu-content"><strong>Akademik</strong><small id="settingsAcademicSummary">Tahun Ajaran · Semester · Hari Libur</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
+          <button class="settings-menu-card" type="button" data-settings-menu="school"><span class="settings-menu-icon" aria-hidden="true">⌂</span><span class="settings-menu-content"><strong>Sekolah</strong><small id="settingsSchoolSummary">Nama Madrasah · Kepala Madrasah</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
+          <button class="settings-menu-card" type="button" data-settings-menu="system"><span class="settings-menu-icon" aria-hidden="true">⚙</span><span class="settings-menu-content"><strong>Sistem</strong><small id="settingsSystemSummary">Nama Aplikasi · Tagline · Versi · Maintenance</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
+          <button class="settings-menu-card ${isAdmin ? "" : "is-restricted"}" type="button" data-settings-menu="promotion" ${isAdmin ? "" : "disabled"}><span class="settings-menu-icon" aria-hidden="true">⇧</span><span class="settings-menu-content"><strong>Kenaikan &amp; Kelulusan</strong><small>Pergantian tahun ajaran dan arsip data siswa${isAdmin ? "" : " · Khusus admin"}</small></span><span class="settings-menu-arrow" aria-hidden="true">›</span></button>
+        </div>
       </div>
 
       <div id="settingsDetail" class="settings-detail" hidden>
-        <div class="settings-detail-header"><button id="settingsBackButton" class="master-secondary-button" type="button">← Kembali</button><div><p class="page-eyebrow">PENGATURAN</p><h2 id="settingsDetailTitle" class="page-title"></h2></div></div>
+        <div class="settings-detail-header"><button id="settingsBackButton" class="master-secondary-button" type="button">← Kembali</button><div><p class="page-eyebrow">PENGATURAN</p><h2 id="settingsDetailTitle" class="page-title" tabindex="-1"></h2></div></div>
+        ${renderSetupGuide(profile)}
         <section class="settings-panel" data-settings-panel="academic" hidden>
           <details class="settings-card academic-settings-details">
             <summary class="settings-card-header"><span aria-hidden="true">◷</span><div><strong>Pengaturan Akademik</strong>
@@ -158,7 +173,7 @@ export function renderPengaturan(profile) {
             <form id="schoolSettingsForm" class="settings-form">
               <div class="settings-logo-upload"><img id="schoolLogoPreview" src="${DEFAULT_SCHOOL_LOGO}" alt="Pratinjau logo sekolah"><div><label class="master-field"><span>Logo Sekolah</span><input id="schoolLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ${isAdmin ? "" : "disabled"}></label><button id="schoolLogoResetButton" class="master-secondary-button" type="button" ${isAdmin ? "" : "disabled"}>Reset ke Default</button></div></div>
               <label class="master-field"><span>Alamat Lengkap Sekolah</span><textarea id="schoolAddress" name="address" rows="2" maxlength="300" ${isAdmin ? "" : "readonly"}></textarea></label>
-              <label class="master-field"><span>Nama Madrasah</span><input id="schoolName" name="schoolName" type="text" maxlength="120" ${isAdmin ? "" : "readonly"}></label>
+              <label class="master-field"><span>Nama Madrasah</span><input id="settingsSchoolName" name="schoolName" type="text" maxlength="120" ${isAdmin ? "" : "readonly"}></label>
               <label class="master-field"><span>Nama Kepala Madrasah</span><input id="headmasterName" name="headmasterName" type="text" maxlength="120" ${isAdmin ? "" : "readonly"}></label>
               <label class="master-field"><span>NIP Kepala Madrasah</span><input id="principalNip" name="principalNip" type="text" maxlength="30" ${isAdmin ? "" : "readonly"}></label>
               <div class="settings-school-authentication-grid">
@@ -217,7 +232,7 @@ export function initPengaturan(profile) {
   const academicYearInput = document.querySelector("#academicYear");
   const academicSemesterInput = document.querySelector("#academicSemester");
   const academicHolidayInputs = [...document.querySelectorAll("#academicHolidays input")];
-  const schoolNameInput = document.querySelector("#schoolName");
+  const schoolNameInput = document.querySelector("#settingsSchoolName");
   const schoolAddressInput = document.querySelector("#schoolAddress");
   const headmasterNameInput = document.querySelector("#headmasterName");
   const principalNipInput = document.querySelector("#principalNip");
@@ -253,6 +268,8 @@ export function initPengaturan(profile) {
   const settingsMenu = document.querySelector("#settingsMenu");
   const settingsDetail = document.querySelector("#settingsDetail");
   const settingsDetailTitle = document.querySelector("#settingsDetailTitle");
+  const guidePanel = settingsDetail.querySelector('[data-settings-panel="guide"]');
+  const updateGuideIndicator = guidePanel ? initSetupGuide(guidePanel, profile.uid) : null;
   const promotionStatus = document.querySelector("#promotionStatus");
   const promotionClassMappings = document.querySelector("#promotionClassMappings");
   const promotionStudentMappings = document.querySelector("#promotionStudentMappings");
@@ -417,8 +434,12 @@ export function initPengaturan(profile) {
       if (systemWatermarkSourceInput) systemWatermarkSourceInput.value = system.watermarkSource === "aplikasi" ? "aplikasi" : "sekolah";
       updateWatermarkSourceAvailability();
       updateMenuSummaries(academic, school, system);
+      updateGuideIndicator?.("school", schoolGuideIndicator(school) + (schoolSnapshot.metadata?.fromCache ? " Dari cache browser." : ""));
+      updateGuideIndicator?.("academic", academicGuideIndicator(academic) + (academicSnapshot.metadata?.fromCache ? " Dari cache browser." : ""));
       setStatus("");
     } catch (error) {
+      updateGuideIndicator?.("school", "Data Pengaturan tidak dapat diperiksa.");
+      updateGuideIndicator?.("academic", "Data Pengaturan tidak dapat diperiksa.");
       setStatus("Pengaturan gagal dimuat. Periksa koneksi dan akses Firestore.", true);
       console.error(error);
     }
@@ -431,9 +452,22 @@ export function initPengaturan(profile) {
     settingsMenu.hidden = true;
     settingsDetail.hidden = false;
     [...settingsDetail.querySelectorAll("[data-settings-panel]")].forEach((item) => { item.hidden = item !== panel; });
-    settingsDetailTitle.textContent = [...settingsMenu.querySelectorAll("[data-settings-menu]")].find((item) => item.dataset.settingsMenu === menuKey)?.querySelector("strong")?.textContent || "Pengaturan";
+    settingsDetailTitle.textContent = menuKey === "guide" ? "Panduan Penyiapan dan Kesiapan Operasional WONG MIT" : settingsMenu.querySelector(`[data-settings-menu="${menuKey}"] strong`)?.textContent || "Pengaturan";
     if (menuKey === "promotion" && isAdmin && !promotionLoaded) loadPromotionPreview();
     if (menuKey === "academic") loadCalendar(true);
+  }
+
+  function syncSettingsPanel(hash, moveFocus = false) {
+    const panel = settingsPanelFromHash(hash, profile);
+    if (panel) {
+      showSettingsDetail(panel);
+      if (moveFocus) settingsDetailTitle.focus();
+    } else {
+      const previousPanel = settingsDetail.querySelector("[data-settings-panel]:not([hidden])");
+      settingsDetail.hidden = true;
+      settingsMenu.hidden = false;
+      if (moveFocus && previousPanel) settingsMenu.querySelector(`[data-settings-menu="${previousPanel.dataset.settingsPanel}"]`)?.focus();
+    }
   }
 
   function nextAcademicYearValue(year) {
@@ -850,6 +884,7 @@ export function initPengaturan(profile) {
       setStatus("Pengaturan akademik berhasil disimpan.");
       setFormStatus(academicFormStatus, "Pengaturan akademik berhasil disimpan.");
       updateMenuSummaries(academicSettings, schoolSettings, systemSettings);
+      updateGuideIndicator?.("academic", academicGuideIndicator(academicSettings));
     } catch (error) {
       const message = firestoreErrorMessage(error, "Pengaturan akademik gagal disimpan.");
       setStatus(message, true);
@@ -864,7 +899,7 @@ export function initPengaturan(profile) {
   async function saveSchool(event) {
     event.preventDefault();
     if (!isAdmin) return;
-    const name = document.querySelector("#schoolSettingsForm #schoolName")?.value.trim() || "";
+    const name = schoolNameInput.value.trim();
     if (!name) return setFormStatus(schoolFormStatus, "Nama madrasah wajib diisi.", true);
     const button = document.querySelector("#schoolSaveButton");
     button.disabled = true;
@@ -887,6 +922,7 @@ export function initPengaturan(profile) {
       setStatus("Identitas madrasah berhasil disimpan.");
       setFormStatus(schoolFormStatus, "Identitas madrasah berhasil disimpan.");
       updateMenuSummaries(academicSettings, schoolSettings, systemSettings);
+      updateGuideIndicator?.("school", schoolGuideIndicator(schoolSettings));
     } catch (error) {
       const message = firestoreErrorMessage(error, "Identitas madrasah gagal disimpan.");
       setStatus(message, true);
@@ -1009,10 +1045,10 @@ export function initPengaturan(profile) {
       updatePromotionSummary();
     }
   }
-  settingsMenu.querySelectorAll("[data-settings-menu]").forEach((button) => button.addEventListener("click", () => showSettingsDetail(button.dataset.settingsMenu)));
+  settingsMenu.querySelectorAll("button[data-settings-menu]").forEach((button) => button.addEventListener("click", () => showSettingsDetail(button.dataset.settingsMenu)));
   document.querySelector("#settingsBackButton").addEventListener("click", () => {
-    settingsDetail.hidden = true;
-    settingsMenu.hidden = false;
+    if (settingsPanelFromHash(window.location.hash, profile)) window.location.hash = "#pengaturan";
+    else syncSettingsPanel("#pengaturan", true);
   });
   document.querySelector("#promotionReloadButton")?.addEventListener("click", loadPromotionPreview);
   promotionClassMappings?.addEventListener("change", (event) => {
@@ -1056,5 +1092,6 @@ export function initPengaturan(profile) {
   systemWatermarkEnabledInput?.addEventListener("change", updateWatermarkSourceAvailability);
   backupButton?.addEventListener("click", exportBackup);
   loadSettings();
-  if (window.location.hash === "#pengaturan?tab=academic") showSettingsDetail("academic");
+  syncSettingsPanel(window.location.hash);
+  return (hash) => syncSettingsPanel(hash, true);
 }

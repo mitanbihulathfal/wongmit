@@ -12,6 +12,7 @@ Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan
 | `js/pages/guru.js`, `siswa.js`, `kelas.js`, `mapel.js`, `gurumengajar.js` | Master guru, siswa, kelas, mata pelajaran, dan jadwal atau penugasan. |
 | `js/pages/penilaian.js`, `pustaka.js` | Perangkat Ajar (`#penilaian`), acuan TP/CP, tahapan, nilai harian dan Rekap Siap RDM, serta katalog buku, publikasi, dan peninjauan. Pilihan acuan semester dan tampilan katalog disimpan di browser. |
 | `js/pages/pengaturan.js`, `akun.js` | Pengaturan sekolah, akademik dan sistem, kenaikan/kelulusan, snapshot JSON, serta profil akun. `app.js` mendengarkan perubahan pengaturan sistem dan sekolah. |
+| `js/pages/setup-guide.js` | Panduan Penyiapan di Pengaturan, indikator dari pengaturan yang telah dimuat, serta checklist lokal per UID. |
 | `js/pages/academic-calendar.js`, `js/academic-calendar.js` | Kalender Akademik, validasi dan impor CSV, template SKB resmi, serta proyeksi kegiatan berlangsung dan terdekat. |
 | `js/export-layout.js`, `export-ui.js`, `pdf-export.js`, `print-utils.js` | Layout ekspor, status UI, kop dan footer PDF, serta fungsi cetak termasuk kartu CR80. |
 | `js/teaching-export.js`, `teaching-plan-identity.js` | Proyeksi konten ajar tanpa nilai siswa, ekspor DOCX/PDF pribadi dan publikasi, serta pilihan acuan, kunci tautan bab, dan pengurutan item. |
@@ -33,6 +34,13 @@ Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan
 - Dashboard membaca kegiatan yang tanggal selesainya masih relevan. Kueri disimpan dalam cache lima menit menurut akun dan tanggal WIB. Kartu menampilkan kegiatan berlangsung dan terdekat. Klik kartu membuka popup baca-saja bagi semua akun dengan tahun ajaran, semester, libur mingguan, dan daftar kegiatan aktif yang diurutkan berdasarkan tanggal. Popup memakai cache kalender dan data akademik Dashboard yang tersedia.
 - Panel pengaturan tahun ajaran, semester, dan libur mingguan tertutup secara bawaan dengan ringkasan yang tetap terlihat. Form yang dibuka mempertahankan aturan simpan Admin. Admin dan Kepala Madrasah mengelola entri kalender pada bagian terpisah.
 - GAS memakai aturan kalender untuk pengingat mengajar dan absensi saja. Deteksi versi perubahan memakai pengaturan libur mingguan dan revisi kalender. Alur simpan Absensi Harian tetap mengikuti modul absensi.
+
+## Panduan Penyiapan Sprint 3.6
+
+- **Pengaturan → Panduan Penyiapan** tersedia untuk Admin dan Kepala Madrasah aktif dengan pengenalan peran akun seperti Kalender Akademik. Tautan ke pengelolaan akun guru dan Backup &amp; Restore ditampilkan kepada Admin. Kepala Madrasah mendapat instruksi peninjauan dan koordinasi dengan Admin sesuai hak akses pada halaman tujuan.
+- Delapan tahapan mengikuti dependensi operasional dari identitas, periode akademik dan master data hingga jadwal, akses, sumber ajar, UAT, dan pemeliharaan. Progres menghitung konfirmasi manual yang bisa dicentang ulang saat konfigurasi berubah. Checklist disimpan di `localStorage` per UID dan browser, terpisah dari backup Firestore. Menghapus data situs menghapus checklist.
+- Indikator otomatis membaca nama madrasah dan Kepala Madrasah serta format tahun ajaran dan semester dari hasil pembacaan Pengaturan yang sudah tersedia. Indikator menjelaskan kondisi field yang diperiksa. Kesesuaian periode, libur, logo, relasi master, jadwal, layanan, UAT, dan backup perlu diperiksa operator.
+- Pergantian tab melalui hash di dalam Pengaturan memakai instans halaman yang sama. Panduan menambah nol Firestore read, write, delete, dan listener. Pengaturan tetap memuat tiga dokumen seperti biasa saat halaman dibuka. Tujuan tautan menjalankan pembacaan normal modulnya, misalnya Kalender Akademik saat tab Akademik dibuka.
 
 ## Validasi jadwal Absensi Harian
 

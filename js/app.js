@@ -13,7 +13,7 @@ import { auth, db } from "./firebase-init.js";
 import { initDashboard, renderDashboard } from "./pages/dashboard.js";
 import { initAbsensi, renderAbsensi } from "./pages/absensi.js";
 import { initRekap, renderRekap } from "./pages/rekap.js";
-import { initPengaturan, renderPengaturan } from "./pages/pengaturan.js";
+import { initPengaturan, renderPengaturan, settingsPanelFromHash } from "./pages/pengaturan.js";
 import { initGuru, renderGuru } from "./pages/guru.js";
 import { initKelas, renderKelas } from "./pages/kelas.js";
 import { initMapel, renderMapel } from "./pages/mapel.js";
@@ -95,6 +95,7 @@ function readWatermarkCache() {
 let currentProfile = null;
 let currentPage = "dashboard";
 let currentPageHash = "";
+let updateSettingsPanel = null;
 let schoolSettings = {};
 let systemSettings = { ...DEFAULT_SYSTEM_SETTINGS, ...readWatermarkCache(), appLogoDataUrl: "", faviconDataUrl: "" };
 let brandingLoadSequence = 0;
@@ -428,7 +429,7 @@ function accessiblePageName(pageName) {
 
 function hashForPage(page) {
   const hash = window.location.hash;
-  if (page === "pengaturan" && hash === "#pengaturan?tab=academic") return hash;
+  if (page === "pengaturan" && settingsPanelFromHash(hash, currentProfile)) return hash;
   if (["absensi", "penilaian"].includes(page) && hash.startsWith(`#${page}?`)) return hash;
   return `#${page}`;
 }
@@ -488,7 +489,14 @@ function syncPageFromLocation() {
   if (window.location.hash !== destinationHash) {
     window.history.replaceState({ page: destination }, "", destinationHash);
   }
-  if (destination !== currentPage || destinationHash !== currentPageHash) renderPage(destination);
+  if (destination === "pengaturan" && destination === currentPage && updateSettingsPanel) {
+    if (destinationHash !== currentPageHash) {
+      currentPageHash = destinationHash;
+      updateSettingsPanel(destinationHash);
+    }
+  } else if (destination !== currentPage || destinationHash !== currentPageHash) {
+    renderPage(destination);
+  }
 }
 
 function handleHistoryNavigation() {
@@ -545,7 +553,8 @@ function renderPage(pageName) {
   currentPage = pageName in views ? pageName : "dashboard";
   pageContent.innerHTML = page.render(currentProfile || {});
   document.querySelector("#currentPageLabel").textContent = page.label;
-  page.init?.(currentProfile || {});
+  const updateLocation = page.init?.(currentProfile || {});
+  updateSettingsPanel = currentPage === "pengaturan" ? updateLocation : null;
   closeSidebar();
   updateNavigationSelection();
   updateBackToTopVisibility();

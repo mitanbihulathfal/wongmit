@@ -1,9 +1,16 @@
 # WONG MIT v2 - PROJECT STATUS
 
+## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional
+
+- Baseline `6acb3a1` mencakup hotfix Absensi Harian dan Rekap Sprint 3.5. Pengaturan kini memiliki Panduan Penyiapan untuk Admin dan Kepala Madrasah, dengan checklist lokal per akun dan indikator dari pembacaan Pengaturan yang sudah tersedia.
+- Verifikasi lokal mencakup 336 tes Node dan Chrome dengan SDK Firebase tiruan pada lebar 320, 390, dan 1280 px dalam tema terang dan gelap. Uji browser mencakup hak akses, navigasi, checklist, indikator, alur Kalender Akademik, sesi gabungan Absensi dan Rekap, tab Penilaian, serta halaman Pemberitahuan.
+- Operator mengonfirmasi seluruh UAT lokal berhasil dan menyetujui rilis frontend setelah penyempurnaan banner Panduan Penyiapan lulus verifikasi visual. [Cakupan dan dampak kuota](ARCHITECTURE.md#panduan-penyiapan-sprint-36)
+- Verifikasi akhir di Chrome dengan data tiruan mencakup banner pada 320, 390, dan 1280 px dalam dua tema, grid empat kartu, hak akses, navigasi kembali, dan progres checklist.
+
 ## Hotfix Absensi Harian · Rilis frontend
 
 - Pengguna mengonfirmasi UAT lokal hotfix Absensi dan menyetujui rilis frontend. Pengujian sebelum rilis mencakup Chrome dengan data sintetis pada lebar 320 dan 1280 px serta 17 tes regresi terkait kalender dan pemberitahuan.
-- Filter mapel Rekap yang ada membandingkan `subjectId` secara langsung. Sesi gabungan dapat terlewat saat satu mapel dipilih karena ID sesi memakai awalan `multi-`. Filter guru mengikuti `teacherId` tersimpan. Perilaku Rekap dan identitas sesi lama dipertahankan.
+- Hotfix Rekap `6acb3a1` mencocokkan mapel dari `subjectId` atau `subjectIds` sehingga sesi gabungan muncul pada filter mapel komponennya. Filter guru mengikuti `teacherId` tersimpan.
 
 ## Sprint 3.5 · Selesai
 
