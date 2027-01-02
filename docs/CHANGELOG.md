@@ -1,10 +1,16 @@
 # CHANGELOG
 
+## Hotfix Rekap · Filter mapel sesi absensi gabungan
+
+- Filter Rekap mencocokkan mapel dari `subjectId` atau array `subjectIds`. Sesi gabungan muncul saat salah satu mapelnya dipilih dan tetap dihitung satu kali pada Semua Mapel.
+- Sesi lama tanpa daftar mapel tetap memakai `subjectId` tersimpan. Tampilan dan ekspor tetap memakai hasil perhitungan Rekap yang sama.
+
 ## Hotfix Absensi Harian · Validasi jadwal dan guru pengampu
 
 - Kelas mengikuti jadwal pada tanggal terpilih. Pengganti, Admin, dan Kepala Madrasah memilih pengampu ketika beberapa guru mengajar di kelas yang sama. Mapel Otomatis menggabungkan mapel pengampu yang dipilih.
 - Sesi Harian/Reguler lama dapat dibuka dari Absensi Tersimpan sesuai akses. Sesi baru memerlukan jadwal. Validasi frontend menjaga identitas pengampu yang tersimpan dan memisahkannya dari identitas pencatat.
 - Pesan untuk guru tanpa jadwal dibedakan antara hari ini dan tanggal lain, dengan satu kalimat per kondisi. Pengguna mengonfirmasi UAT lokal hotfix ini berhasil dan menyetujui rilis.
+- Pengguna mengonfirmasi UAT produksi hotfix Absensi `d43e94a` berhasil.
 - Pengguna mengonfirmasi trigger GAS Sprint 3.5 telah diaktifkan kembali dan UAT produksi Sprint 3.5 berhasil.
 
 ## Sprint 3.5 · Penutupan

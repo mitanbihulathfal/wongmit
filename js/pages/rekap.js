@@ -456,7 +456,8 @@ export function initRekap(profile) {
       seen.add(sessionDoc.id);
       const data = sessionDoc.data();
       if (data.date < start || data.date > end) return;
-      if (selectedSubject && data.subjectId !== selectedSubject) return;
+      if (selectedSubject && data.subjectId !== selectedSubject &&
+          !(Array.isArray(data.subjectIds) && data.subjectIds.includes(selectedSubject))) return;
       if (selectedTeacher && data.teacherId !== selectedTeacher) return;
       sessions.push({ id: sessionDoc.id, ...data });
     }));
