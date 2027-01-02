@@ -26,9 +26,94 @@ async function runTest() {
       });
     });
     await verifyPlans(testEnv);
+    await verifyAccountFeed(testEnv);
   } finally {
     await testEnv.cleanup();
   }
+}
+
+async function verifyAccountFeed(testEnv) {
+  const guru = testEnv.authenticatedContext('guru_uid').firestore();
+  const other = testEnv.authenticatedContext('other_uid').firestore();
+  const reviewer = testEnv.authenticatedContext('kepala_uid').firestore();
+  const admin = testEnv.authenticatedContext('admin_uid').firestore();
+  const feed = 'users/guru_uid/accountFeed';
+  const activity = { category: 'activity', kind: 'login', unread: false, createdAt: serverTimestamp() };
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc(feed + '/schedule').set({
+      category: 'notification', kind: 'teaching', date: '2027-01-04', unread: true, createdAt: serverTimestamp()
+    });
+    await db.doc('users/inactive').set({ role: 'guru', isActive: false });
+    await db.doc('teachingPlans/tp_library_notice').set({
+      libraryStatus: 'pending', createdByUid: 'guru_uid', subjectId: 'mapel'
+    });
+  });
+  await assertSucceeds(guru.doc(feed + '/login').set(activity));
+  await assertFails(other.doc(feed + '/impersonation').set(activity));
+  await assertFails(guru.doc(feed + '/forged').set({ ...activity, category: 'notification' }));
+  await assertFails(guru.doc(feed + '/forged-time').set({ ...activity, createdAt: new Date(0) }));
+  await assertFails(guru.doc(feed + '/login').update({ unread: true }));
+  await assertFails(guru.doc(feed + '/schedule').update({ unread: false, date: '2027-01-05' }));
+  await assertFails(other.doc(feed + '/schedule').get());
+  await assertFails(admin.collection(feed).get());
+  await assertFails(other.doc(feed + '/schedule').update({ unread: false }));
+  await assertFails(guru.doc(feed + '/schedule').delete());
+  await assertFails(testEnv.authenticatedContext('inactive').firestore().collection('users/inactive/accountFeed').get());
+  await assertSucceeds(guru.collection(feed).where('unread', '==', true).orderBy('createdAt', 'desc').limit(10).get());
+  await assertSucceeds(guru.doc(feed + '/schedule').update({ unread: false }));
+  assert.equal((await guru.doc(feed + '/schedule').get()).data().unread, false);
+  console.log('PASS Sprint 3.4 - feed pribadi, unread, dan aktivitas server timestamp');
+
+  const device = 'users/guru_uid/pushDevices/a634ad8d-178f-44ae-b36f-36e34414da70';
+  const registration = { token: 'device-registration-token:0123456789', updatedAt: serverTimestamp() };
+  await assertSucceeds(guru.doc(device).set(registration));
+  await assertSucceeds(guru.doc(device).get());
+  await assertFails(other.doc(device).get());
+  await assertFails(admin.doc(device).get());
+  await assertFails(other.doc(device).set(registration));
+  await assertFails(other.doc(device).delete());
+  await assertFails(guru.doc(device).set({ ...registration, token: 'invalid token' }));
+  await assertSucceeds(guru.doc(device).delete());
+  console.log('PASS Sprint 3.4 - token perangkat terisolasi dan dapat dicabut pemilik');
+
+  const review = { type: 'review', sourceId: 'tp_library_notice', uid: 'kepala_uid', recipient: 'guru_uid',
+    decision: 'approved', revision: false, createdAt: serverTimestamp() };
+  await assertFails(reviewer.doc('notificationEvents/orphan').set(review));
+  await assertFails(guru.doc('notificationEvents/fake').set({ ...review, uid: 'guru_uid' }));
+  function reviewBatch(recipient, id) {
+    const batch = reviewer.batch();
+    batch.update(reviewer.doc('teachingPlans/tp_library_notice'), {
+      libraryStatus: 'approved', reviewedByUid: 'kepala_uid', reviewedAt: serverTimestamp(), updatedAt: serverTimestamp()
+    });
+    batch.set(reviewer.doc('notificationEvents/' + id), { ...review, recipient });
+    return batch.commit();
+  }
+  await assertFails(reviewBatch('other_uid', 'wrong_recipient'));
+  await assertSucceeds(reviewBatch('guru_uid', 'approved'));
+  await assertFails(reviewer.doc('notificationEvents/approved').get());
+  await assertFails(admin.doc('notificationEvents/approved').delete());
+  console.log('PASS Sprint 3.4 - review terikat ke transaksi dan penerima asli');
+
+  const date = '2027-01-04';
+  const sourceId = date + '__class__subject';
+  const attendance = { type: 'attendance', sourceId, uid: 'guru_uid', createdAt: serverTimestamp() };
+  await assertFails(guru.doc('notificationEvents/fake_attendance').set(attendance));
+  const batch = guru.batch();
+  batch.set(guru.doc('attendance/' + sourceId), {
+    date, classId: 'class', subjectId: 'subject', isSubstitute: true,
+    submittedByUid: 'guru_uid', updatedBy: 'guru_uid', updatedAt: serverTimestamp()
+  });
+  batch.set(guru.doc('notificationEvents/attendance_complete'), attendance);
+  await assertSucceeds(batch.commit());
+  await assertFails(other.doc('notificationEvents/impersonated_attendance').set({ ...attendance, uid: 'other_uid' }));
+  const homework = { type: 'homework', sourceId: 'homework_notice', uid: 'guru_uid', createdAt: serverTimestamp() };
+  await assertFails(guru.doc('notificationEvents/fake_homework').set(homework));
+  const homeworkBatch = guru.batch();
+  homeworkBatch.set(guru.doc('homeworks/homework_notice'), { createdByUid: 'guru_uid', updatedAt: serverTimestamp() });
+  homeworkBatch.set(guru.doc('notificationEvents/homework_created'), homework);
+  await assertSucceeds(homeworkBatch.commit());
+  console.log('PASS Sprint 3.4 - antrean absensi dan PR memerlukan sumber yang disimpan pada transaksi yang sama');
 }
 
 async function verifyPlans(testEnv) {

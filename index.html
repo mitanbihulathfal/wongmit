@@ -187,12 +187,15 @@
             <span id="headerDate">--</span>
             <strong id="headerTime">--:-- WIB</strong>
           </div>
+          <button type="button" id="notificationDesktop" class="icon-button notice-bell" aria-controls="notificationPanel" aria-expanded="false" aria-label="Pemberitahuan"></button>
           <div id="topbarProfileMenu" class="topbar-profile-menu">
             <button id="userProfileToggle" class="user-summary user-profile-toggle" type="button" aria-expanded="false" aria-controls="userProfileDropdown" aria-label="Buka menu profil">
             <span id="userInitial" class="user-avatar" aria-hidden="true">W</span>
+            <span class="notice-badge notice-profile-badge" data-notice-badge hidden></span>
             <span class="user-details"><strong id="userName">Pengguna</strong><small id="userRole">Guru</small></span>
             </button>
             <div id="userProfileDropdown" class="user-profile-dropdown" hidden>
+              <button type="button" id="notificationMobile" aria-controls="notificationPanel" aria-expanded="false">Pemberitahuan</button>
               <a href="#akun" data-page-link="akun"><span aria-hidden="true">◎</span>Pengaturan Akun</a>
               <button id="themeToggle" class="theme-toggle-row" type="button" role="switch" aria-checked="false">
                 <span class="theme-toggle-icon" aria-hidden="true">
@@ -205,6 +208,7 @@
               <button id="topbarLogoutButton" type="button"><span aria-hidden="true">↪</span>Keluar</button>
             </div>
           </div>
+          <section id="notificationPanel" class="notice-panel" aria-labelledby="notificationPanelTitle" hidden></section>
         </div>
       </header>
 

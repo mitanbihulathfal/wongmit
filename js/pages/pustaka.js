@@ -1,3 +1,4 @@
+import { queueNotification, writeAccountActivity } from "../account-activity.js";
 import {
   addDoc,
   collection,
@@ -462,6 +463,7 @@ export function initPustaka(profile) {
             });
             tx.set(slot, { ...copy, items, notes, cp: form.elements.cp.value, revisionOf: id, previousVersion: reviewedAt ?? plan.createdAt ?? null,
               editedByUid: uid, libraryStatus: "pending", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            writeAccountActivity(tx, uid, "plan-submitted");
           } else if (canManage && reviewing && ["approved","rejected"].includes(op)) {
             if (op === "approved" && plan.revisionOf) {
               if (!/^tp_library_[^/]+$/.test(plan.revisionOf) || id !== plan.revisionOf + "_rev")
@@ -475,6 +477,10 @@ export function initPustaka(profile) {
             }
             tx.update(ref, { libraryStatus: op, reviewedByUid: uid, reviewedByName: profile.displayName || profile.name || "Peninjau",
               reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            queueNotification(tx, uid, "review", id, {
+              recipient: current.createdByUid, decision: op, revision: Boolean(current.revisionOf),
+              className: current.className ?? "", subjectName: current.subjectName ?? ""
+            });
           }
         });
         detail.close();

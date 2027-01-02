@@ -1,10 +1,9 @@
+import { writeAccountActivity, saveHomework } from "../account-activity.js";
 import {
   collection,
   doc,
   getDoc,
   getDocs,
-  setDoc,
-  updateDoc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -384,16 +383,17 @@ export async function initPenilaian(profile) {
   const userName = profile.displayName || profile.name || "Pengguna";
   const canSeeAll = hasHeadAccess(profile);
   const initialTab = sessionStorage.getItem("assessment.initialTab");
-  const initialClassId = sessionStorage.getItem("assessment.initialClassId") || "";
-  const initialSubjectId = sessionStorage.getItem("assessment.initialSubjectId") || "";
-  const initialChapterId = sessionStorage.getItem("assessment.initialChapterId") || "";
+  const notificationContext = new URLSearchParams(location.hash.split("?")[1]);
+  const initialClassId = notificationContext.get("kelas") || sessionStorage.getItem("assessment.initialClassId") || "";
+  const initialSubjectId = notificationContext.get("mapel") || sessionStorage.getItem("assessment.initialSubjectId") || "";
+  const initialChapterId = notificationContext.get("bab") || sessionStorage.getItem("assessment.initialChapterId") || "";
   if (initialTab) sessionStorage.removeItem("assessment.initialTab");
   sessionStorage.removeItem("assessment.initialClassId");
   sessionStorage.removeItem("assessment.initialSubjectId");
   sessionStorage.removeItem("assessment.initialChapterId");
   const state = {
     classes: [], subjects: [], students: [], assignments: [], chapters: [], scores: [], homeworks: [], books: [], plans: [], generatedPlan: null,
-    academicYear: "-", semester: "-", tab: initialTab === "scores" ? "scores" : "chapters", classId: initialClassId, subjectId: initialSubjectId, chapterId: initialChapterId,
+    academicYear: "-", semester: "-", tab: (notificationContext.get("tab") || initialTab) === "scores" ? "scores" : "chapters", classId: initialClassId, subjectId: initialSubjectId, chapterId: initialChapterId,
     busy: false, homeworkEditorOpen: false, homeworkId: "", homeworkStageId: "", dialogStageBaseline: [], editorSourceKey: "", editorSession: 0, chapterSaving: false, drawerPlanId: "", editingPlanId: "", selectedBookId: "", generatorBusy: false, planBusy: false, referenceChoices: new Map(),
     schoolName: "MIS TANBIHUL ATHFAL", schoolAddress: "", schoolLogo: "./assets/logo-sekolah.png", appName: "WONG MIT"
   };
@@ -1597,6 +1597,7 @@ export async function initPenilaian(profile) {
         } else {
           tx.set(target, { ...payload, submittedByName: profile.displayName || profile.name || teacherId, libraryStatus: "pending", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
         }
+        writeAccountActivity(tx, userUid, "plan-submitted");
         return "Perangkat ajar diajukan ke Pustaka Digital untuk ditinjau.";
       });
       notify(result);
@@ -1934,6 +1935,7 @@ export async function initPenilaian(profile) {
           if (reordered && saved?.libraryStatus === 'approved') patch.libraryStatus = 'pending';
           if (saved) tx.update(target, patch);
           else { patch.createdAt = serverTimestamp(); tx.set(target, patch); }
+          writeAccountActivity(tx, userUid, "plan-saved");
           return { data: patch, changes };
         });
         if (changes.length) state.chapters = state.chapters.map(row => ({ ...row, ...changes.find(change => change.id === row.id) }));
@@ -2035,7 +2037,7 @@ export async function initPenilaian(profile) {
         const homework = state.homeworks.find((item) => item.id === actionButton.dataset.homeworkId);
         if (!homework) return setNotice("Catatan PR tidak ditemukan.", true);
         const homeworkDone = actionButton.dataset.homeworkDone !== "true";
-        await updateDoc(doc(db, "homeworks", homework.id), { done: homeworkDone, updatedAt: serverTimestamp() });
+        await saveHomework(doc(db, "homeworks", homework.id), { done: homeworkDone, updatedAt: serverTimestamp() }, userUid, homework.createdByUid);
         state.homeworks = state.homeworks.map((item) => item.id === homework.id ? { ...item, done: homeworkDone } : item);
         renderTabs();
         setNotice(homeworkDone ? "PR ditandai selesai." : "Status selesai PR dibatalkan.");
@@ -2074,6 +2076,7 @@ export async function initPenilaian(profile) {
           const data = { ...payload, academicYear: chapter.data().academicYear || payload.academicYear, semester: chapter.data().semester || payload.semester,
             createdByUid: current.exists() ? (current.data().createdByUid || userUid) : userUid };
           tx.set(ref, data);
+          writeAccountActivity(tx, userUid, "scores-saved");
           return data;
         });
         state.scores = [...state.scores.filter((item) => item.id !== scoreId), { id: scoreId, ...saved, updatedAt: new Date() }];
@@ -2208,6 +2211,7 @@ export async function initPenilaian(profile) {
             }
           }
           tx.update(target, payload);
+          writeAccountActivity(tx, userUid, "plan-saved");
         });
         state.chapters = state.chapters.map((item) => item.id === chapterId ? { ...item, ...payload } : item);
         state.chapterId = chapterId;
@@ -2227,6 +2231,7 @@ export async function initPenilaian(profile) {
           const old = await tx.get(newDoc);
           if (old.exists()) return old.data(); // Another save won; do not overwrite its teacher edits or stages.
           tx.set(newDoc, newChapter);
+          writeAccountActivity(tx, userUid, "plan-saved");
           return newChapter;
         });
         state.chapters = [...state.chapters.filter(item => item.id !== newDoc.id), { id: newDoc.id, ...saved }];
@@ -2268,7 +2273,7 @@ export async function initPenilaian(profile) {
       if (existingHomework) {
         const done = existingHomework.text === text && existingHomework.dueDate === dueDate ? existingHomework.done === true : false;
         const payload = { ...homework, done, updatedAt: serverTimestamp() };
-        await updateDoc(doc(db, "homeworks", existingHomework.id), payload);
+        await saveHomework(doc(db, "homeworks", existingHomework.id), payload, userUid, existingHomework.createdByUid);
         state.homeworks = state.homeworks.map((item) => item.id === existingHomework.id ? { ...item, ...payload } : item);
       } else {
         const newDoc = doc(collection(db, "homeworks"));
@@ -2280,7 +2285,7 @@ export async function initPenilaian(profile) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         };
-        await setDoc(newDoc, newHomework);
+        await saveHomework(newDoc, newHomework, userUid, userUid, true);
         state.homeworks.push({ id: newDoc.id, ...newHomework });
       }
       state.homeworkEditorOpen = false;

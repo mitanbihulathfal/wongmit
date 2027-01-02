@@ -1,0 +1,40 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "accountFeed",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"unread","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    },
+    {
+      "collectionGroup": "accountFeed",
+      "queryScope": "COLLECTION",
+      "fields": [{"fieldPath":"category","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "accountFeed",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {"queryScope":"COLLECTION","order":"ASCENDING"},
+        {"queryScope":"COLLECTION","order":"DESCENDING"},
+        {"queryScope":"COLLECTION_GROUP","order":"ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup":"accountFeed",
+      "fieldPath":"attendanceKeys",
+      "indexes":[{"queryScope":"COLLECTION_GROUP","arrayConfig":"CONTAINS"}]
+    },
+    {
+      "collectionGroup": "accountFeed",
+      "fieldPath": "classes",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "pushDevices",
+      "fieldPath": "token",
+      "indexes": []
+    }
+  ]
+}

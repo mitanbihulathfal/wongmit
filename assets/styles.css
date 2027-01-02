@@ -2211,3 +2211,57 @@ html[data-theme="dark"] .assessment-table thead .assessment-stage-type--sumatif 
 .plan-cover-emblem { display: grid; place-items: center; border: 1px solid #eacc8e; border-radius: 50%; width: 32px; height: 32px; font-size: 10px; }
 .plan-cover img { width: clamp(29px, 5vw, 54px); height: clamp(29px, 5vw, 54px); }
 [data-layout=square] .plan-cover { aspect-ratio: 3 / 4; align-self: center; width: min(100%, 240px); }
+
+/* Pemberitahuan & Aktivitas */
+.notice-bell { align-items: center; display: inline-flex; justify-content: center; min-height: 40px; min-width: 40px; position: relative; }
+.topbar #notificationMobile, .topbar .notice-profile-badge { display: none; }
+.notice-badge { align-items: center; background: #a92336; border: 2px solid #fff; border-radius: 999px; color: #fff; display: inline-flex; font-size: 10px; font-weight: 800; justify-content: center; line-height: 1; min-height: 18px; min-width: 18px; padding: 2px 3px; pointer-events: none; position: absolute; right: -5px; top: -4px; }
+.notice-badge[hidden], .notice-panel[hidden] { display: none !important; }
+.notice-panel, .account-feed { --notice-surface: #fff; --notice-text: #24364c; --notice-muted: #52647a; --notice-border: #dce4ed; --notice-link: #245593; --notice-chip: #eaf0f8; --notice-urgent: #a92336; --notice-urgent-bg: #fcecf0; --notice-warning: #805016; --notice-warning-bg: #fff3d5; color: var(--notice-text); }
+.notice-panel { background: var(--notice-surface); border: 1px solid var(--notice-border); border-radius: 12px; box-shadow: 0 12px 36px rgb(15 41 66 / 23%); display: flex; flex-direction: column; max-height: calc(100dvh - 90px); position: absolute; right: 16px; top: calc(100% + 5px); width: min(468px, calc(100vw - 24px)); z-index: 65; }
+.notice-panel .notice-list { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.notice-heading, .notice-toolbar, .notice-pages { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.notice-heading { padding: 9px 12px 3px; }
+.notice-heading h2 { color: inherit; font-size: 16px; margin: 0; }
+.notice-heading button { color: inherit; font-size: 23px; min-height: 36px; min-width: 36px; }
+.notice-toolbar { padding: 8px 12px; }
+.notice-filters, .notice-links, .account-device-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.notice-filters button, .notice-toolbar > button, .notice-pages button, .notice-panel footer button { background: transparent; border: 1px solid transparent; border-radius: 7px; color: var(--notice-link); cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; min-height: 36px; padding: 6px 9px; }
+.notice-filters button[aria-pressed="true"], .notice-filters button:hover, .notice-toolbar > button:hover, .notice-panel footer button:hover { background: var(--notice-chip); }
+.notice-panel footer { border-top: 1px solid var(--notice-border); padding: 4px 10px; }
+.notice-panel footer button { width: 100%; }
+.notice-status { color: var(--notice-muted); font-size: 12px; margin: 0; padding: 8px 12px; }
+.notice-status:empty { display: none; }
+.notice-row { border-inline-start: 3px solid var(--notice-link); border-top: 1px solid var(--notice-border); display: grid; gap: 10px; grid-template-columns: 32px minmax(0, 1fr); padding: 11px 12px; }
+.notice-row--activity { border-inline-start-color: var(--notice-border); }
+.notice-row--reminder { border-inline-start-color: var(--notice-warning); }
+.notice-row--urgent { border-inline-start-color: var(--notice-urgent); }
+.notice-icon { align-items: center; background: var(--notice-chip); border-radius: 9px; color: var(--notice-link); display: inline-flex; font-size: 17px; font-weight: 800; height: 32px; justify-content: center; }
+.notice-row--activity .notice-icon { color: var(--notice-muted); }
+.notice-row--reminder .notice-icon { background: var(--notice-warning-bg); color: var(--notice-warning); }
+.notice-row--urgent .notice-icon { background: var(--notice-urgent-bg); color: var(--notice-urgent); }
+.notice-entry { align-content: start; display: grid; font-size: 13px; gap: 4px; overflow-wrap: anywhere; }
+.notice-title { align-items: center; background: transparent; border: 0; color: inherit; cursor: pointer; display: flex; font: inherit; font-weight: 800; gap: 8px; justify-content: space-between; min-height: 25px; padding: 0; text-align: left; width: 100%; }
+.notice-dot { background: var(--notice-link); border-radius: 50%; flex: 0 0 8px; height: 8px; }
+.notice-entry p, .notice-entry time { color: var(--notice-muted); margin: 0; }
+.notice-entry time { font-size: 11px; }
+.notice-entry-links a { color: var(--notice-link); display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; min-height: 32px; text-decoration: underline; text-underline-offset: 2px; }
+.notice-classes { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.notice-classes li { align-items: baseline; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.notice-classes li > strong { font-size: 12px; }
+.notice-links { column-gap: 10px; }
+.account-feed { max-width: 860px; margin-inline: auto; padding: clamp(8px, 2vw, 20px); }
+.account-feed > h1 { padding: 8px 12px; }
+.notice-pages { border-top: 1px solid var(--notice-border); color: var(--notice-muted); font-size: 12px; padding: 6px 12px; }
+.notice-pages button:disabled { cursor: default; opacity: .5; }
+.account-device-push { margin-top: 14px; }
+.account-device-actions { margin-top: 12px; }
+.notice-panel :focus-visible, .account-feed :focus-visible, .notice-bell:focus-visible { outline: 2px solid #b38633; outline-offset: 2px; }
+html[data-theme="dark"] .notice-panel, html[data-theme="dark"] .account-feed { --notice-surface: #151d2e; --notice-text: #f1f5f9; --notice-muted: #becbdd; --notice-border: #344259; --notice-link: #a9cefb; --notice-chip: #263952; --notice-urgent: #ffc3ce; --notice-urgent-bg: #602939; --notice-warning: #ffda93; --notice-warning-bg: #4c391c; }
+html[data-theme="dark"] .notice-badge { border-color: #151d2e; }
+@media (max-width: 767px) {
+  .topbar .notice-bell { display: none; }
+  .topbar #notificationMobile, .topbar .notice-profile-badge { display: inline-flex; }
+  .topbar #notificationMobile svg { color: var(--blue); flex: 0 0 18px; width: 18px; }
+  .notice-panel { right: 12px; }
+}

@@ -2,7 +2,7 @@
 
 Versi : 2.0 (Project: `wongmit-app`)
 Status : ACTIVE (Tersinkronisasi dengan kode & `firestore.rules`)
-Baseline : f042bbb · 1 Januari 2027
+Baseline rilis : Sprint 3.4 · 2 Januari 2027
 
 ---
 
@@ -38,7 +38,20 @@ Baseline : f042bbb · 1 Januari 2027
 | `homeworks/{homeworkId}` | `classId`, `subjectId`, `chapterId`, `stageId`, `text`, `dueDate`, `done`, `academicYear`, `semester`, `createdByUid`, `createdByName`, timestamp. |
 | `digitalBooks/{bookId}` | `title`, `category`, `grade`, `subject`, `bookType`, `driveUrl`, `driveFileId`, `coverUrl`, `createdByUid`, `createdByName`, timestamp. |
 
-`activityLogs` dipakai jalur backup/restore. UI audit aktivitas belum tersedia.
+`activityLogs` dipakai jalur backup/restore. Riwayat individual Sprint 3.4 memakai `accountFeed`.
+
+## Pemberitahuan dan aktivitas Sprint 3.4
+
+| Path | Field dan akses |
+|---|---|
+| `users/{uid}/accountFeed/{id}` | `category`, `kind`, `createdAt`, `unread`. Pemberitahuan juga dapat memiliki `date`, `classes[]`, `tier`, `attendanceKeys[]`, konteks PR atau keputusan dan penanda revisi Pustaka. Rules memberi pemilik akun aktif hak membaca, mencatat jenis aktivitas yang diizinkan dengan timestamp server, dan mengubah `unread` dari pemberitahuan menjadi `false`. Backend membuat pemberitahuan dan membersihkan riwayat. |
+| `users/{uid}/pushDevices/{bindingId}` | `token`, `updatedAt`. Pengaturan perangkat hanya dapat dibaca, didaftarkan, dan dicabut oleh pemilik sesuai Rules. Backend membaca token untuk pengiriman dan menghapus token invalid. Setiap browser yang diaktifkan memiliki dokumen sendiri. |
+| `notificationEvents/{id}` | `uid`, `type`, `sourceId`, `createdAt`, serta penerima dan keputusan untuk Pustaka. Aplikasi hanya dapat membuat event yang cocok dengan write sumber pada transaksi yang sama. Backend memproses, menyimpan percobaan ulang jika perlu, dan menghapus event selesai. |
+| `settings/notifications` | `vapidPublicKey`, kunci publik Web Push dari Firebase. Mengikuti Rules pengaturan yang ada. |
+
+Absensi baru juga menyimpan `subjectIds[]` pada dokumen sesi, sedangkan `subjectId` dan format ID sesi tetap menjadi jalur lookup utama. GAS mengenali ID mapel tunggal dan ID gabungan lama. Status pekerjaan diambil dari cakupan catatan siswa aktif dengan status kehadiran yang valid.
+
+Indeks Sprint 3.4 tercantum di [firestore.indexes.json](../firestore.indexes.json). Query panel memakai urutan `createdAt` dengan filter `unread` atau `category`. Indeks collection group mendukung pembersihan berdasarkan `createdAt` dan pencarian pemberitahuan absensi berdasarkan `attendanceKeys`. Pembersihan riwayat otomatis memakai query serta delete terjadwal.
 
 ---
 

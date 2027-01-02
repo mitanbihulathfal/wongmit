@@ -1,6 +1,6 @@
 # WONG MIT v2 - ARCHITECTURE
 
-Baseline frontend produksi Sprint 3.3. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
+Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
 
 ## Struktur dan modul
 
@@ -16,6 +16,14 @@ Baseline frontend produksi Sprint 3.3. WONG MIT berjalan sebagai SPA statis HTML
 | `js/teaching-export.js`, `teaching-plan-identity.js` | Proyeksi konten ajar tanpa nilai siswa, ekspor DOCX/PDF pribadi dan publikasi, serta pilihan acuan, kunci tautan bab, dan pengurutan item. |
 | `firestore.rules`, `docs/` | Kebijakan akses data default-deny dan dokumentasi, termasuk arsip v1. |
 | `gas-ai-bridge/` | `Code.gs` untuk generator, `Curriculum.gs` untuk kurasi, serta manifest Apps Script. Detail kontrak dan deployment ada di [dokumentasi bridge](../gas-ai-bridge/README.md). |
+
+## Pemberitahuan dan aktivitas akun
+
+- `js/notifications.js` membaca subkoleksi pribadi melalui satu listener badge per akun, yang juga memasok filter Belum Dibaca pada panel. Filter Semua dan Aktivitas memasang listener sepuluh entri selama panel terbuka. Halaman lengkap memakai cursor Firestore, 20 entri per halaman. Tautan membawa parameter kelas, mapel, bab, atau tanggal di hash aplikasi.
+- `js/account-activity.js` menulis aktivitas sesudah login berhasil atau bersama aksi yang disimpan dalam batch/transaksi. Aksi Absensi, PR milik sendiri, dan tinjauan Pustaka menulis antrean tervalidasi Rules pada commit yang sama dengan sumbernya.
+- `gas-ai-bridge/Notifications.gs` berjalan dari clock trigger dengan akun layanan, REST Firestore, dan FCM HTTP v1. Modul mempunyai jadwal, antrean, dan Script Properties sendiri. `doPost` AI Bridge tetap memakai jalur yang ada.
+- `js/device-push.js` mengelola izin dan ikatan perangkat per akun. `firebase-messaging-sw.js` berada di root aplikasi sehingga cakupannya sesuai dengan `/wongmit/` pada GitHub Pages. Data push hanya memuat pengenal ikatan dan pengenal pesan, sedangkan detail tampil setelah pengguna membuka aplikasi.
+- Kebijakan retensi, langkah aktivasi, dan estimasi kuota tercatat di [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md).
 
 ## Dependensi
 

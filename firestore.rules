@@ -140,6 +140,83 @@
         allow update: if validSelfProfileUpdate(uid)
           || (isAdmin() && request.auth.uid != uid && validUserProfile());
         allow delete: if isAdmin();
+
+        match /accountFeed/{entryId} {
+          function ownFeed() {
+            return activeUser() && request.auth.uid == uid;
+          }
+          allow read: if ownFeed();
+          allow create: if ownFeed()
+            && request.resource.data.keys().hasOnly(['category', 'kind', 'unread', 'createdAt'])
+            && request.resource.data.category == 'activity'
+            && request.resource.data.kind in ['login', 'attendance-saved', 'homework-created',
+              'scores-saved', 'plan-saved', 'plan-submitted']
+            && request.resource.data.unread == false
+            && request.resource.data.createdAt == request.time;
+          allow update: if ownFeed()
+            && resource.data.category == 'notification'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread'])
+            && request.resource.data.unread == false;
+        }
+
+        match /pushDevices/{deviceId} {
+          allow read, delete: if signedIn() && request.auth.uid == uid;
+          allow create, update: if activeUser() && request.auth.uid == uid
+            && deviceId.matches('^[0-9a-f-]{36}$')
+            && request.resource.data.keys().hasOnly(['token', 'updatedAt'])
+            && request.resource.data.token is string
+            && request.resource.data.token.size() >= 20
+            && request.resource.data.token.size() <= 4096
+            && request.resource.data.token.matches('^[!-~]+$')
+            && request.resource.data.updatedAt == request.time;
+        }
+      }
+
+      match /notificationEvents/{eventId} {
+        function validReview(data) {
+          let path = /databases/$(database)/documents/teachingPlans/$(data.sourceId);
+          let reviewed = getAfter(path).data;
+          return data.keys().hasOnly(['uid', 'type', 'sourceId', 'createdAt', 'recipient',
+              'decision', 'revision', 'className', 'subjectName'])
+            && (isAdmin() || isHeadmaster())
+            && data.sourceId.matches('^tp_library_.*')
+            && get(path).data.libraryStatus == 'pending'
+            && data.decision in ['approved', 'rejected']
+            && reviewed.libraryStatus == data.decision
+            && reviewed.reviewedByUid == request.auth.uid
+            && reviewed.reviewedAt == request.time
+            && reviewed.createdByUid == data.recipient
+            && reviewed.get('className', '') == data.get('className', '')
+            && reviewed.get('subjectName', '') == data.get('subjectName', '')
+            && data.revision == ('revisionOf' in reviewed);
+        }
+
+        function validAttendanceEvent(data) {
+          let session = getAfter(/databases/$(database)/documents/attendance/$(data.sourceId)).data;
+          return data.keys().hasOnly(['uid', 'type', 'sourceId', 'createdAt'])
+            && canRecordAttendance()
+            && session.updatedAt == request.time
+            && session.submittedByUid == request.auth.uid
+            && session.updatedBy == request.auth.uid
+            && data.sourceId == session.date + '__' + session.classId + '__' + session.subjectId;
+        }
+
+        function validHomeworkEvent(data) {
+          let homework = getAfter(/databases/$(database)/documents/homeworks/$(data.sourceId)).data;
+          return data.keys().hasOnly(['uid', 'type', 'sourceId', 'createdAt'])
+            && homework.createdByUid == request.auth.uid
+            && homework.updatedAt == request.time;
+        }
+
+        allow create: if activeUser()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.sourceId is string
+          && request.resource.data.sourceId.size() <= 1500
+          && request.resource.data.sourceId.matches('^[^/]+$')
+          && ((request.resource.data.type == 'review' && validReview(request.resource.data))
+            || (request.resource.data.type == 'attendance' && validAttendanceEvent(request.resource.data))
+            || (request.resource.data.type == 'homework' && validHomeworkEvent(request.resource.data)));
       }
 
       match /settings/{settingId} {

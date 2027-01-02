@@ -815,6 +815,7 @@ test('2.3.1: submission confirmation, duplicate clicks, review status and retry 
     db:{}, serverTimestamp:()=>0, stableAssessmentId:(prefix,parts)=>helpers.stableAssessmentId(prefix,parts,crypto),
     doc:(_,name,id)=>{assert.equal(name,'teachingPlans');assert.match(id,/^tp_library_/);ids.add(id);return id;},
     runTransaction:async (_,fn)=>fn({get:async()=>({exists:()=>!!prior,data:()=>prior}),set:(_,data)=>writes.push(prior=data),update:(_,data)=>writes.push(prior=data)}) };
+  ctx.writeAccountActivity = () => {};
   vm.runInNewContext(frontend.slice(frontend.indexOf('  async function submitTeaching('), frontend.indexOf('  function toggleTeachingMenu(')), ctx);
   const button = { isConnected:true };
   await ctx.submitTeaching(button);
@@ -988,7 +989,7 @@ function previewClient(service, { source = 'none', scope = 'Semester 1', editing
     academicContextForPlan: () => state.classId === 'class-4A' ? { classId: state.classId, className: '4A', grade: 4, phase: 'B' }
       : { classId: state.classId, className: '6B', grade: 6, phase: 'C' },
     selectedSubjectForPlan: () => ({ id: state.subjectId, name: state.subjectId === 'subject-IPA' ? 'IPA' : 'Fikih' }),
-    validClassSubject: () => true, generatorContextError: () => '', setBusy() {}, renderTabs() {},
+    validClassSubject: () => true, generatorContextError: () => '', setBusy() {}, renderTabs() {}, writeAccountActivity() {},
     ask: async () => true, notify: message => notices.push(message), profile: {}, db: {}, serverTimestamp: () => 'timestamp',
     collection: (_, name) => name, doc: (_, name, id) => `${name}/${id}`,
     async runTransaction(_, fn) {
@@ -1413,6 +1414,7 @@ test('2.2: saving assessment through the source picker reuses a legacy chapter i
     document: { querySelector: key => ({ value: fields[key] }) }, setNotice: message => { assert.equal(message, 'Bab berhasil disimpan.'); },
     readStageEditorRows: () => stages, serverTimestamp: () => 'timestamp', renderTabs() {}, doc: (_, __, id) => ({ id }),
     runTransaction: (_, fn) => fn({ get: async ({ id }) => { read = id; return { exists: () => id === old.id, data: () => old }; }, set() { writes++; } }) };
+  ctx.writeAccountActivity = () => {};
   vm.runInNewContext(frontend.slice(frontend.indexOf('chapterForm.addEventListener("submit"'), frontend.indexOf('content.addEventListener("submit"')), ctx);
   await handler({ preventDefault() {} });
   assert.equal(read, old.id);
@@ -1439,6 +1441,7 @@ test('3.3: bab manual sejudul tersimpan terpisah per jenis seni dan tidak mengga
     document: { querySelector: key => ({ value: fields[key] }) }, setNotice: message => assert.equal(message, 'Bab berhasil disimpan.'),
     doc: (_, __, id) => ({ id }), runTransaction: (_, fn) => fn({ get: async ({ id }) => ({ exists: () => stored.has(id), data: () => stored.get(id) }),
       set: ({ id }, data) => stored.set(id, data) }) };
+  ctx.writeAccountActivity = () => {};
   vm.runInNewContext(frontend.slice(frontend.indexOf('chapterForm.addEventListener("submit"'), frontend.indexOf('content.addEventListener("submit"')), ctx);
   const makeArt = (type, name) => ({ classId: 'c', subjectId: 'art', art: { type, name } });
   state.editorManualArt = makeArt('seni-tari', 'Seni Tari');
@@ -1630,6 +1633,7 @@ test('1B.2: chapter save does not relabel stage drafts after changing semester',
     runTransaction: (_, fn) => fn({ get: async () => ({ exists: () => true, data: () => prior }), update: (_, data) => { saved = data; } })
   } });
   vm.runInNewContext(frontend.slice(frontend.indexOf('function defaultStages()'), frontend.indexOf('function legacyStageValue(')), ctx);
+  ctx.writeAccountActivity = () => {};
   vm.runInNewContext(frontend.slice(frontend.indexOf('chapterForm.addEventListener("submit"'), frontend.indexOf('content.addEventListener("submit"')), ctx);
   await handler({ preventDefault() {} });
   assert.equal(saved, undefined);
@@ -1680,7 +1684,7 @@ test('2.3: Input Nilai menolak kolom kedaluwarsa sebelum menulis, menerima perub
   let live = { ...chapter, stages:stageList(4) };
   const writes = [];
   const ctx = { state, action:'save-scores', db:{}, userUid:uid, userName:'Guru Uji', clean:s=>String(s ?? '').trim(),
-    currentScorePayload:()=>({student:{p1:0}}), serverTimestamp:()=>0, setNotice(){}, renderTabs(){},
+    currentScorePayload:()=>({student:{p1:0}}), serverTimestamp:()=>0, setNotice(){}, renderTabs(){}, writeAccountActivity(){},
     idForScore:()=> 'c_m_ch', doc:(_,name)=>name, runTransaction:(_,fn)=>fn({
       get:async name=>({ exists:()=>name==='assessmentChapters', data:()=>live }), set:(name,data)=>writes.push({name,data})
     }) };

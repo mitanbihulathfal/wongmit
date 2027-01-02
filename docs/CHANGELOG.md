@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2 Januari 2027 — Sprint 3.4 · Rilis frontend
+
+- Lonceng menampilkan maksimal sepuluh entri dengan filter, indikator belum dibaca, dan akses ke riwayat berhalaman.
+- Jadwal mengajar dikelompokkan per kelas dan mapel. Pengingat absensi memakai sesi tersimpan, termasuk sesi gabungan dan guru pengganti. Taraf pengingat menggunakan pukul 08.15, 10.00, dan 12.00 WIB.
+- Pengingat PR mengikuti jendela WIB yang lama. Tinjauan Pustaka menambahkan antrean persetujuan atau penolakan dalam transaksi tinjauan yang sama.
+- Akun memiliki riwayat login, penyimpanan absensi, pembuatan PR, penyimpanan nilai dan perangkat ajar, serta pengajuan Pustaka.
+- Pengaturan akun menyediakan opsi push per browser. GAS memakai FCM HTTP v1 dan pembersihan Firestore terjadwal untuk riwayat.
+- Agregasi Firestore mengurangi pembacaan ulang catatan absensi. Pengguna mengonfirmasi konfigurasi Firebase/FCM, penyimpanan modul GAS, penerbitan Rules, dan status Enabled kedua indeks komposit `accountFeed`. Verifikasi push pada perangkat nyata masih menunggu UAT.
+
 ## 2 Januari 2027 — Sprint 3.3 · Rilis produksi
 
 - Generate TP/CP Seni dan Budaya menyediakan empat checkbox jenis seni. Guru mencentang minimal satu. Bab mengikuti kurasi kelas, fase, dan semester secara otomatis.

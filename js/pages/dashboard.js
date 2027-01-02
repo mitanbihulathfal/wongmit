@@ -1,16 +1,17 @@
 import {
-  addDoc,
   collection,
   doc,
   getDoc,
   getDocs,
   query,
   where,
-  updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { db } from "../firebase-init.js";
 import { roleLabels } from "../role-label.js";
+
+import { homeworkReminderWindow, jakartaDate } from "../jakarta-time.js";
+import { saveHomework } from "../account-activity.js";
 
 let dashboardHomeworkTimer = null;
 let dashboardQuickAccessState = null;
@@ -48,12 +49,6 @@ function escapeHtml(value) {
   })[character]);
 }
 
-function localDateString(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 function loadDashboardMasterData() {
   const now = Date.now();
@@ -87,20 +82,6 @@ function hasHeadAccess(profile) {
     .some((role) => ["admin", "kepsek", "kepalasekolah"].includes(role));
 }
 
-function homeworkReminderWindow(dueDateValue, now = new Date()) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dueDateValue ?? ""));
-  if (!match) return null;
-  const [, year, month, day] = match;
-  const dueDate = new Date(Number(year), Number(month) - 1, Number(day), 12, 30, 0, 0);
-  if (dueDate.getFullYear() !== Number(year) || dueDate.getMonth() !== Number(month) - 1 || dueDate.getDate() !== Number(day)) return null;
-  const reminderStart = new Date(Number(year), Number(month) - 1, Number(day) - 1, 18, 0, 0, 0);
-  return {
-    dateLabel: new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(dueDate),
-    timeLabel: localDateString(now) === String(dueDateValue) ? "Hari ini · s.d. 12:30" : "Besok",
-    active: now >= reminderStart && now <= dueDate,
-    nextTransition: now < reminderStart ? reminderStart : now <= dueDate ? new Date(dueDate.getTime() + 1) : null
-  };
-}
 
 function greetingForHour(hour) {
   if (hour >= 4 && hour < 11) return "Selamat Pagi";
@@ -422,9 +403,8 @@ export function initDashboard(profile) {
         return;
       }
 
-      const [year, month, day] = homework.dueDate.split("-").map(Number);
-      const dueDayStart = new Date(year, month - 1, day);
-      const nextDayStart = new Date(year, month - 1, day + 1);
+      const dueDayStart = new Date(homework.dueDate + "T00:00:00+07:00");
+      const nextDayStart = new Date(+dueDayStart + 86400000);
       if (now < dueDayStart) {
         if (!nextTransition || dueDayStart < nextTransition) nextTransition = dueDayStart;
       } else if (now < nextDayStart) {
@@ -530,7 +510,7 @@ export function initDashboard(profile) {
     completeButton.disabled = true;
     completeButton.textContent = "Menyimpan...";
     try {
-      await updateDoc(doc(db, "homeworks", homework.id), { done: true, updatedAt: serverTimestamp() });
+      await saveHomework(doc(db, "homeworks", homework.id), { done: true, updatedAt: serverTimestamp() }, currentUserUid, homework.createdByUid);
       homeworkRecords = homeworkRecords.map((item) => item.id === homework.id ? { ...item, done: true } : item);
       homeworkStatusElement.hidden = true;
       homeworkStatusElement.textContent = "";
@@ -575,7 +555,8 @@ export function initDashboard(profile) {
       updatedAt: serverTimestamp()
     };
     try {
-      const homeworkRef = await addDoc(collection(db, "homeworks"), payload);
+      const homeworkRef = doc(collection(db, "homeworks"));
+      await saveHomework(homeworkRef, payload, payload.createdByUid, payload.createdByUid, true);
       homeworkRecords = [...homeworkRecords, { id: homeworkRef.id, ...payload }];
       homeworkForm.reset();
       homeworkFormPanel.hidden = true;
@@ -597,7 +578,7 @@ export function initDashboard(profile) {
     try {
       const [masterData, attendanceSnapshot] = await Promise.all([
         loadDashboardMasterData(),
-        getDocs(query(collection(db, "attendance"), where("date", "==", localDateString())))
+        getDocs(query(collection(db, "attendance"), where("date", "==", jakartaDate())))
       ]);
       const { academicSnapshot, studentSnapshot, teacherSnapshot, classSnapshot, subjectSnapshot, assignmentSnapshot } = masterData;
 

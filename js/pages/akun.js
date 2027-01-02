@@ -1,3 +1,4 @@
+import { initDevicePushSettings } from "../device-push.js";
 import {
   collection,
   doc,
@@ -118,10 +119,19 @@ export function renderAkun(profile = {}) {
           <button id="accountProfileSave" class="master-primary-button" type="submit">Simpan Profil</button>
         </section>
       </form>
+      <section class="account-card account-device-push" aria-labelledby="devicePushTitle">
+        <div class="settings-card-header"><div><h2 id="devicePushTitle">Notifikasi Perangkat</h2><p>Terima pemberitahuan penting saat WONG MIT ditutup.</p></div></div>
+        <div class="account-device-actions">
+          <button id="devicePushEnable" type="button" class="master-primary-button" disabled>Aktifkan</button>
+          <button id="devicePushDisable" type="button" class="master-secondary-button" disabled>Nonaktifkan</button>
+        </div>
+        <p id="devicePushStatus" class="settings-form-status" role="status"></p>
+      </section>
     </section>`;
 }
 
 export function initAkun(profile) {
+  initDevicePushSettings(profile);
   const form = document.querySelector("#accountProfileForm");
   const photoFile = document.querySelector("#accountPhotoFile");
   const photoPreview = document.querySelector("#accountPhotoPreview");

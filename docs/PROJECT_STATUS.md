@@ -1,6 +1,14 @@
 # WONG MIT v2 - PROJECT STATUS
 
-## Checkpoint aktif — 2 Januari 2027
+## Checkpoint aktif — Sprint 3.4 · Rilis frontend
+
+- Panel lonceng, badge, riwayat berhalaman, dan pengaturan notifikasi per browser tersedia di source utama. Riwayat menggabungkan pemberitahuan sistem dan aktivitas bermakna akun.
+- GAS menjadwalkan pemberitahuan mengajar, absensi, PR, dan hasil tinjauan Pustaka. Service worker melayani push FCM di path aplikasi GitHub Pages.
+- Audit akhir memakai hitungan Firestore untuk cakupan absensi, berbagi listener badge dengan panel Belum Dibaca, dan menutup listener global ketika sesi akun berubah. Perkiraan tambahan turun menjadi 3.500–8.000 read per hari pada asumsi sekolah yang sama.
+- Frontend dirilis dari `main` di GitHub Pages. Pengguna mengonfirmasi API FCM, VAPID, akun layanan dan Script Properties sudah dikonfigurasi, `Notifications.gs` sudah disimpan di GAS, Firestore Rules sudah terbit, dan kedua indeks komposit `accountFeed` sudah berstatus Enabled.
+- Verifikasi produksi Sprint 3.4 mencakup publikasi aset frontend. Status trigger penjadwal, kuota aktual, serta penerimaan push di perangkat nyata masih perlu diverifikasi. [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md)
+
+## Checkpoint sebelumnya — Sprint 3.3 · 2 Januari 2027
 
 - **Sprint 3.3 · Integrasi Kurikulum Seni dan Budaya.** Pengguna menyetujui seluruh koreksi setelah UAT lokal. Frontend dirilis dari `main` di [GitHub Pages WONG MIT](https://mitanbihulathfal.github.io/wongmit/).
 - Guru dapat memilih beberapa jenis seni. Bab ditentukan otomatis dari kurasi, dengan pratinjau, penyimpanan, acuan aktif, bab manual, dan publikasi yang terpisah per jenis. Persetujuan Pustaka memuat ulang Koleksi. Dropdown jenis seni dan aksi Daftar Bab disesuaikan untuk desktop dan HP.

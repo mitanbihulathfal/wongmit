@@ -1,3 +1,6 @@
+import { recordAccountActivity } from "./account-activity.js";
+import { clearOtherDeviceBinding, disableDevicePush, syncDevicePush } from "./device-push.js";
+import { dismissNotificationPanel, initAccountFeed, mountNotificationPanel, renderAccountFeed, watchNotificationBadge } from "./notifications.js";
 import {
   getLoginErrorMessage,
   getUserProfile,
@@ -6,7 +9,7 @@ import {
   watchAuthState
 } from "./auth.js";
 import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
-import { db } from "./firebase-init.js";
+import { auth, db } from "./firebase-init.js";
 import { initDashboard, renderDashboard } from "./pages/dashboard.js";
 import { initAbsensi, renderAbsensi } from "./pages/absensi.js";
 import { initRekap, renderRekap } from "./pages/rekap.js";
@@ -38,6 +41,7 @@ const views = {
   ekskul: { label: "Ekstrakurikuler", render: renderEkskul, init: initEkskul },
   penilaian: { label: "Perangkat Ajar", render: renderPenilaian, init: initPenilaian },
   pustaka: { label: "Pustaka Digital", render: renderPustaka, init: initPustaka },
+  pemberitahuan: { label: "Pemberitahuan & Aktivitas", render: renderAccountFeed, init: initAccountFeed },
   akun: { label: "Pengaturan Akun", render: renderAkun, init: initAkun },
   pengaturan: { label: "Pengaturan Sistem", render: renderPengaturan, init: initPengaturan }
 };
@@ -90,6 +94,7 @@ function readWatermarkCache() {
 
 let currentProfile = null;
 let currentPage = "dashboard";
+let currentPageHash = "";
 let schoolSettings = {};
 let systemSettings = { ...DEFAULT_SYSTEM_SETTINGS, ...readWatermarkCache(), appLogoDataUrl: "", faviconDataUrl: "" };
 let brandingLoadSequence = 0;
@@ -361,6 +366,11 @@ function watchSystemSettings() {
   }
 }
 
+async function signOutWithDevice(uid) {
+  await disableDevicePush(uid);
+  if (auth.currentUser?.uid === uid) await signOutUser();
+}
+
 window.addEventListener("wongmit:system-settings-updated", (event) => {
   applySystemSettings({ ...systemSettings, ...(event.detail || {}) });
 });
@@ -415,6 +425,12 @@ function accessiblePageName(pageName) {
   return pageName === "ekskul" && !canAccessEkskul(currentProfile) ? "dashboard" : pageName;
 }
 
+function hashForPage(page) {
+  const hash = window.location.hash;
+  if (["absensi", "penilaian"].includes(page) && hash.startsWith(`#${page}?`)) return hash;
+  return `#${page}`;
+}
+
 function pageNameFromHash() {
   const pageName = window.location.hash.replace(/^#/, "").split(/[?&]/, 1)[0];
   return accessiblePageName(pageName || "dashboard");
@@ -466,10 +482,11 @@ function syncPageFromLocation() {
   updateBackToTopVisibility();
   if (!currentProfile || appView.hidden) return;
   const destination = pageNameFromHash();
-  if (window.location.hash !== `#${destination}`) {
-    window.history.replaceState({ page: destination }, "", `#${destination}`);
+  const destinationHash = hashForPage(destination);
+  if (window.location.hash !== destinationHash) {
+    window.history.replaceState({ page: destination }, "", destinationHash);
   }
-  if (destination !== currentPage) renderPage(destination);
+  if (destination !== currentPage || destinationHash !== currentPageHash) renderPage(destination);
 }
 
 function handleHistoryNavigation() {
@@ -509,7 +526,8 @@ function showApplication(profile) {
   schoolName.textContent = className ? `MIS Tanbihul Athfal · ${className}` : "MIS Tanbihul Athfal";
   updateHeaderClock();
   const initialPage = pageNameFromHash();
-  if (window.location.hash !== `#${initialPage}`) window.history.replaceState({ page: initialPage }, "", `#${initialPage}`);
+  const initialHash = hashForPage(initialPage);
+  if (window.location.hash !== initialHash) window.history.replaceState({ page: initialPage }, "", initialHash);
   renderPage(initialPage);
 }
 
@@ -520,6 +538,8 @@ function renderPage(pageName) {
   }
   pageName = accessiblePageName(pageName);
   const page = views[pageName] || views.dashboard;
+  currentPageHash = window.location.hash;
+  dismissNotificationPanel();
   currentPage = pageName in views ? pageName : "dashboard";
   pageContent.innerHTML = page.render(currentProfile || {});
   document.querySelector("#currentPageLabel").textContent = page.label;
@@ -542,7 +562,8 @@ loginForm.addEventListener("submit", async (event) => {
 
   const formData = new FormData(loginForm);
   try {
-    await signInWithUsername(formData.get("username"), formData.get("password"));
+    const { user } = await signInWithUsername(formData.get("username"), formData.get("password"));
+    recordAccountActivity(user.uid, "login");
   } catch (error) {
     setLoginError(getLoginErrorMessage(error));
   } finally {
@@ -626,7 +647,7 @@ document.addEventListener("click", (event) => {
 sidebarLogoutButton.addEventListener("click", async () => {
   sidebarLogoutButton.disabled = true;
   try {
-    await signOutUser();
+    await signOutWithDevice(currentProfile?.uid);
   } catch (error) {
     sidebarLogoutButton.disabled = false;
     window.alert(getLoginErrorMessage(error));
@@ -635,12 +656,13 @@ sidebarLogoutButton.addEventListener("click", async () => {
 
 document.querySelector("#maintenanceLogoutButton").addEventListener("click", async () => {
   try {
-    await signOutUser();
+    await signOutWithDevice(currentProfile?.uid);
   } catch (error) {
     window.alert(getLoginErrorMessage(error));
   }
 });
 
+mountNotificationPanel({ closeProfile: closeProfileMenu, mobile: desktopBreakpoint, navigate: navigateTo });
 applySystemSettings({ ...DEFAULT_SYSTEM_SETTINGS, ...readWatermarkCache() });
 // Muat identitas aplikasi sejak shell dibuka; kegagalan Firestore memakai default.
 bootstrapSystemSettingsPromise = loadSystemSettings();
@@ -650,12 +672,15 @@ setSidebarOpen(false);
 
 watchAuthState(async (user) => {
   const requestId = ++authRequest;
+  watchNotificationBadge();
+  currentProfile = null;
+  systemSettingsUnsubscribe?.();
+  systemSettingsUnsubscribe = null;
+  schoolSettingsUnsubscribe?.();
+  schoolSettingsUnsubscribe = null;
+  void clearOtherDeviceBinding(user?.uid || "").catch(() => {});
+  pageContent.replaceChildren();
   if (!user) {
-    currentProfile = null;
-    systemSettingsUnsubscribe?.();
-    systemSettingsUnsubscribe = null;
-    schoolSettingsUnsubscribe?.();
-    schoolSettingsUnsubscribe = null;
     showLogin(pendingLoginError);
     pendingLoginError = "";
     return;
@@ -669,6 +694,8 @@ watchAuthState(async (user) => {
     let profile = await getUserProfile(user);
     if (requestId !== authRequest) return;
     if (!profile || profile.isActive !== true) {
+      await disableDevicePush(user.uid).catch(() => {});
+      if (requestId !== authRequest) return;
       pendingLoginError = "Profil akun belum aktif atau belum memiliki role. Hubungi administrator sekolah.";
       await signOutUser();
       return;
@@ -676,6 +703,8 @@ watchAuthState(async (user) => {
     profile = await loadTeacherRoles(profile);
     if (requestId !== authRequest) return;
     if (!profile.role && !profile.roles.length && !profile.teacherRoles?.length) {
+      await disableDevicePush(user.uid).catch(() => {});
+      if (requestId !== authRequest) return;
       pendingLoginError = "Profil akun belum aktif atau belum memiliki role. Hubungi administrator sekolah.";
       await signOutUser();
       return;
@@ -688,8 +717,12 @@ watchAuthState(async (user) => {
     }
     if (requestId !== authRequest) return;
     showApplication(profile);
+    watchNotificationBadge(profile.uid);
+    void syncDevicePush(profile.uid).catch(() => {});
     watchSystemSettings();
   } catch (error) {
+    if (requestId !== authRequest) return;
+    await disableDevicePush(user.uid).catch(() => {});
     if (requestId !== authRequest) return;
     pendingLoginError = error?.code === "permission-denied"
       ? "Akses profil ditolak. Pastikan akun sudah aktif dan role-nya telah disiapkan."
