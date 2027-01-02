@@ -1,7 +1,8 @@
 # CHANGELOG
 
-## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional WONG MIT
+## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional WONG MIT · Selesai
 
+- Operator mengonfirmasi UAT produksi pada rilis `bde9c92` berhasil. Fase berikutnya mencakup penggunaan, evaluasi bersama guru, dan pemantauan kuota Firebase selama 3–7 hari sekolah normal. [Status proyek](PROJECT_STATUS.md)
 - Admin dan Kepala Madrasah aktif dapat membuka panduan dari Pengaturan. Delapan tahapan lipat menyediakan instruksi, status konfirmasi, dan tautan ke modul sesuai hak akses.
 - Progres checklist manual disimpan per akun pada browser. Indikator otomatis menjelaskan kondisi field identitas dan format periode dari hasil baca Pengaturan yang ada. Pemeriksaan konfigurasi, UAT, dan backup dikonfirmasi operator.
 - Kolom Nama Madrasah di panel Sekolah memakai ID terpisah dari label topbar sehingga nama tersimpan tampil saat panel dibuka.

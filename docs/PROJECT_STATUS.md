@@ -1,7 +1,8 @@
 # WONG MIT v2 - PROJECT STATUS
 
-## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional
+## Sprint 3.6 · Panduan Penyiapan dan Kesiapan Operasional · Selesai
 
+- Frontend `bde9c92` dirilis dari `main`. Workflow GitHub Pages berhasil dan lima aset publik dicocokkan dengan commit rilis. Operator mengonfirmasi UAT produksi pada rilis tersebut berhasil.
 - Baseline `6acb3a1` mencakup hotfix Absensi Harian dan Rekap Sprint 3.5. Pengaturan kini memiliki Panduan Penyiapan untuk Admin dan Kepala Madrasah, dengan checklist lokal per akun dan indikator dari pembacaan Pengaturan yang sudah tersedia.
 - Verifikasi lokal mencakup 336 tes Node dan Chrome dengan SDK Firebase tiruan pada lebar 320, 390, dan 1280 px dalam tema terang dan gelap. Uji browser mencakup hak akses, navigasi, checklist, indikator, alur Kalender Akademik, sesi gabungan Absensi dan Rekap, tab Penilaian, serta halaman Pemberitahuan.
 - Operator mengonfirmasi seluruh UAT lokal berhasil dan menyetujui rilis frontend setelah penyempurnaan banner Panduan Penyiapan lulus verifikasi visual. [Cakupan dan dampak kuota](ARCHITECTURE.md#panduan-penyiapan-sprint-36)
@@ -18,10 +19,10 @@
 - Pengguna menyetujui rilis frontend dari `main` dan mengonfirmasi bahwa Firestore Rules diterbitkan, indeks collection group `accountFeed.date` aktif, dan `Notifications.gs` disimpan di GAS tanpa error sintaks. Trigger `runNotificationScheduler` dihentikan sementara.
 - Rilis awal `6cd1fdb` dan hotfix UI `05115eb` terbit dari `main`. Delapan aset rilis awal dan tiga aset hotfix dicocokkan dengan GitHub Pages. Hotfix membuka popup kalender baca-saja pada Dashboard dan meringkas form Akademik dalam panel lipat.
 - Verifikasi sebelum rilis mencakup 334 tes Node, 18 skenario Firestore Emulator, uji REST emulator, dan delapan kombinasi Chrome dengan data tiruan. Hotfix diuji terpisah di Chrome pada lebar 320 dan 1280 px dalam tema terang dan gelap menggunakan data sintetis. Tes backend tidak diulang untuk hotfix UI.
-- Pengguna mengonfirmasi UAT produksi Sprint 3.5 berhasil, termasuk hotfix `05115eb`, dan trigger `runNotificationScheduler` telah diaktifkan kembali setelah penghentian sementara saat rilis. Sprint berikutnya adalah **Panduan Penyiapan dan Kesiapan Operasional WONG MIT**.
+- Pengguna mengonfirmasi UAT produksi Sprint 3.5 berhasil, termasuk hotfix `05115eb`, dan trigger `runNotificationScheduler` telah diaktifkan kembali setelah penghentian sementara saat rilis.
 - Detail template dan CSV ada di [Skema Firestore](FIRESTORE_SCHEMA.md#kalender-akademik). Perilaku penjadwal, kuota, dan aktivasi ada di [Pemberitahuan](NOTIFICATIONS.md#kalender-akademik-sprint-35).
 
-## Checkpoint aktif — Sprint 3.4 · Selesai
+## Sprint 3.4 · Selesai
 
 - Panel lonceng, badge, riwayat berhalaman, dan pengaturan notifikasi per browser tersedia di source utama. Riwayat menggabungkan pemberitahuan sistem dan aktivitas bermakna akun.
 - GAS menjadwalkan pemberitahuan mengajar, absensi, PR, dan hasil tinjauan Pustaka. Service worker melayani push FCM di path aplikasi GitHub Pages.
@@ -46,9 +47,10 @@
 - **Hotfix Dashboard · `ef5c674` → `f042bbb`.** Perangkat Ajar (`#penilaian`) ditambahkan di dropdown sapaan dan bagian bawah Dashboard. Layout kartu persegi awal diganti kartu horizontal dua kolom di HP dan tiga kolom dengan keterangan di desktop. Aset Dashboard dan CSS pada GitHub Pages diverifikasi cocok dengan `f042bbb`.
 - Pengguna mengonfirmasi Firestore Rules Sprint 3.2 sudah aktif pada proyek produksi. Pengguna juga menyatakan UAT pada link produksi berhasil untuk fitur yang telah diuji. Daftar skenario, role, dan perangkat UAT tidak dirinci.
 
-## Pekerjaan tertunda
+## Fase aktif — Penggunaan, evaluasi, dan pemantauan
 
 - Lanjutkan penggunaan dan evaluasi bersama guru. Tindak lanjuti masalah yang ditemukan, termasuk perapian sampul atau file katalog Drive bila diperlukan.
+- Pantau kuota Firebase melalui Firestore Usage selama 3–7 hari sekolah normal. Catat pemakaian aktual untuk dibandingkan dengan estimasi audit. [Roadmap](ROADMAP.md#fase-aktif--penggunaan-evaluasi-dan-pemantauan)
 - Lihat [Roadmap](ROADMAP.md) untuk backlog. Bukti historis staging, emulator, dan ekspor di bawah memiliki cakupan masing-masing.
 
 ## Riwayat checkpoint

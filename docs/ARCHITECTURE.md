@@ -1,6 +1,6 @@
 # WONG MIT v2 - ARCHITECTURE
 
-Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
+Baseline frontend produksi Sprint 3.6 `bde9c92`. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
 
 ## Struktur dan modul
 
@@ -41,6 +41,7 @@ Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan
 - Delapan tahapan mengikuti dependensi operasional dari identitas, periode akademik dan master data hingga jadwal, akses, sumber ajar, UAT, dan pemeliharaan. Progres menghitung konfirmasi manual yang bisa dicentang ulang saat konfigurasi berubah. Checklist disimpan di `localStorage` per UID dan browser, terpisah dari backup Firestore. Menghapus data situs menghapus checklist.
 - Indikator otomatis membaca nama madrasah dan Kepala Madrasah serta format tahun ajaran dan semester dari hasil pembacaan Pengaturan yang sudah tersedia. Indikator menjelaskan kondisi field yang diperiksa. Kesesuaian periode, libur, logo, relasi master, jadwal, layanan, UAT, dan backup perlu diperiksa operator.
 - Pergantian tab melalui hash di dalam Pengaturan memakai instans halaman yang sama. Panduan menambah nol Firestore read, write, delete, dan listener. Pengaturan tetap memuat tiga dokumen seperti biasa saat halaman dibuka. Tujuan tautan menjalankan pembacaan normal modulnya, misalnya Kalender Akademik saat tab Akademik dibuka.
+- Evaluasi fitur baru yang membutuhkan konfigurasi operasional dan pemutakhiran tahapan sebelum rilis mengikuti [Pedoman kerja dan rilis](AI_RULES.md#pedoman-kerja-dan-rilis).
 
 ## Validasi jadwal Absensi Harian
 

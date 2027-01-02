@@ -2,9 +2,11 @@
 
 Versi : 2.0 (Project: `wongmit-app`)
 Status : ACTIVE (Tersinkronisasi dengan kode & `firestore.rules`)
-Baseline rilis : Sprint 3.5 · Hotfix `05115eb`
+Baseline frontend : Sprint 3.6 · `bde9c92`
 
 Rules Sprint 3.4 sudah diterbitkan dan kedua indeks komposit `accountFeed` berstatus Enabled menurut konfirmasi pengguna. Hotfix `64c76d2` memakai konteks kelas dan tanggal pada tautan dari entri pengingat yang sudah ada.
+
+Checklist Panduan Penyiapan Sprint 3.6 disimpan di `localStorage` per akun dan browser. [Penyimpanan checklist dan pembacaan Pengaturan](ARCHITECTURE.md#panduan-penyiapan-sprint-36)
 
 ---
 
