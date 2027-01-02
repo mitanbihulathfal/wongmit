@@ -411,6 +411,7 @@ async function loadTeacherRoles(profile) {
     ].filter((role) => typeof role === "string" && role.trim());
     return {
       ...profile,
+      accountRoles: Array.isArray(profile.roles) ? profile.roles : [],
       teacherRoles,
       roles: [...new Set([...(Array.isArray(profile.roles) ? profile.roles : []), ...teacherRoles])]
     };
@@ -427,6 +428,7 @@ function accessiblePageName(pageName) {
 
 function hashForPage(page) {
   const hash = window.location.hash;
+  if (page === "pengaturan" && hash === "#pengaturan?tab=academic") return hash;
   if (["absensi", "penilaian"].includes(page) && hash.startsWith(`#${page}?`)) return hash;
   return `#${page}`;
 }

@@ -5,13 +5,15 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const api = vm.runInNewContext(fs.readFileSync(path.join(root, 'gas-ai-bridge/Notifications.gs'), 'utf8') + `
-  ({noticeClock, noticeScheduled, noticeAttendanceEvent, noticeHomework, noticeCleanup, noticeProcessEvents})
-`, { Date, console: { warn() {} }, Utilities: {
+const gas = fs.readFileSync(path.join(root, 'gas-ai-bridge/Notifications.gs'), 'utf8');
+const gasGlobals = { Date, console: { warn() {} }, Utilities: {
   DigestAlgorithm: { SHA_256: 'sha256' },
   computeDigest: (algorithm, value) => crypto.createHash(algorithm).update(value).digest(),
   base64EncodeWebSafe: value => Buffer.from(value).toString('base64url')
-} });
+} };
+const api = vm.runInNewContext(gas + `
+  ({noticeClock, noticeScheduled, noticeAttendanceEvent, noticeHomework, noticeCleanup, noticeProcessEvents})
+`, gasGlobals);
 
 const at = time => new Date('2027-01-04T' + time + ':00+07:00');
 const jan4 = '2027-01-04';
@@ -69,6 +71,8 @@ function fixture({ legacyReads = false } = {}) {
         const actual = row.data[field.fieldPath];
         if (op === 'ARRAY_CONTAINS') return actual?.includes(value.stringValue);
         if (op === 'ARRAY_CONTAINS_ANY') return value.arrayValue.values.some(item => actual?.includes(item.stringValue));
+        if (op === 'IN') return value.arrayValue.values.some(item => actual === item.stringValue);
+        if (op === 'GREATER_THAN_OR_EQUAL') return actual >= value.stringValue;
         if (op === 'LESS_THAN_OR_EQUAL') return Date.parse(actual) <= Date.parse(value.timestampValue);
         return actual === Object.values(value)[0];
       });
@@ -112,6 +116,99 @@ function fixture({ legacyReads = false } = {}) {
   }
   return { store, put, pushes, feed, run, attendance, metrics, clear: () => data.clear() };
 }
+
+function scheduler(f) {
+  const properties = new Map();
+  const cache = new Map();
+  const context = { ...gasGlobals,
+    Store: f.store, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, val) => cache.set(key, val) }) },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: name => properties.get(name), setProperty: (name, val) => properties.set(name, val),
+      deleteProperty: name => properties.delete(name)
+    }) }
+  };
+  const run = vm.runInNewContext(gas + '\nnoticeConfig = () => ({}); noticeStore = () => Store; runNotificationScheduler;', context);
+  return now => {
+    f.store.now = now;
+    context.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [+now])); } };
+    run();
+  };
+}
+
+test('calendar skips weekly holidays, inclusive semester dates and enabled WHQ at all WIB attendance slots', () => {
+  const day = '2027-01-04';
+  const cases = [
+    { weekly: 'Ahad, Senin', blocks: true },
+    { name: 'Libur Nasional', startDate: day, endDate: day, active: true, suppressReminders: true, blocks: true },
+    { name: 'Libur Semester', startDate: '2026-12-20', endDate: day, active: true, suppressReminders: true, blocks: true },
+    { name: 'WHQ', startDate: day, endDate: '2027-01-07', active: true, suppressReminders: true, blocks: true },
+    { name: 'WHQ', startDate: day, endDate: '2027-01-07', active: true, suppressReminders: false, blocks: false },
+    { name: 'WHQ', startDate: day, endDate: '2027-01-07', active: false, suppressReminders: true, blocks: false },
+    { name: 'Libur Semester', startDate: '2026-12-20', endDate: '2027-01-03', active: true, suppressReminders: true, blocks: false },
+    { blocks: false }
+  ];
+  for (const { blocks, weekly, ...entry } of cases) {
+    const f = fixture({ legacyReads: true });
+    const run = scheduler(f);
+    f.put('settings/academic', { holidays: weekly || [] });
+    if (entry.name) {
+      f.put('calendarState/revision', {});
+      f.put('academicCalendar/one', entry);
+    }
+    const saved = f.attendance('4a', 'mat', ['s1'], { submittedByUid: 'a' });
+    f.put('notificationEvents/attendance', { ...saved.data, type: 'attendance', createdAt: at('08:14').toISOString() });
+    for (const [index, time] of ['08:15', '10:00', '12:00'].entries()) {
+      run(at(time));
+      assert.equal(f.feed('a', 'attendance_' + day)?.tier, blocks ? undefined : index + 1, entry.name);
+    }
+    assert.equal(f.metrics.recordReads > 0, !blocks);
+    assert.equal(f.store.get('attendance/' + saved.data.sourceId).data.submittedByUid, 'a');
+    assert.equal(f.store.get('attendance/' + saved.data.sourceId + '/records/s1').data.status, 'Hadir');
+  }
+});
+
+test('calendar differences cancel already sent teaching and attendance, preserve other events and consume skipped slots', () => {
+  const f = fixture();
+  const run = scheduler(f);
+  const monday = '2027-01-04';
+  const tuesday = '2027-01-05';
+  run(new Date('2027-01-03T18:00:00+07:00'));
+  run(at('08:15'));
+  assert.ok(f.feed('a', 'teaching_' + monday));
+  assert.ok(f.feed('a', 'attendance_' + monday));
+  f.put('calendarState/revision', {});
+  f.put('academicCalendar/one', { startDate: monday, endDate: tuesday, active: true, suppressReminders: true });
+  f.put('homeworks/pr', { dueDate: monday, createdByUid: 'a', text: 'PR sintetis' });
+  f.put('notificationEvents/pr', { type: 'homework', sourceId: 'pr', uid: 'a', createdAt: at('08:31').toISOString() });
+  f.put('notificationEvents/review', { type: 'review', sourceId: 'tp', recipient: 'a', decision: 'approved', createdAt: at('08:32').toISOString() });
+  f.put('notificationEvents/push-retry', { type: 'push-retry', sourceId: 'attendance_' + monday, uid: 'a', deviceId: 'device', tier: 1, createdAt: at('08:22').toISOString() });
+  f.put('users/a/accountFeed/activity', { category: 'activity', kind: 'attendance-saved', date: monday, createdAt: at('08:00').toISOString() });
+  f.put('users/a/accountFeed/old', { category: 'activity', kind: 'login', createdAt: '2026-12-01T00:00:00Z' });
+  const initialPushes = f.pushes.length;
+  run(at('08:45'));
+  assert.equal(f.feed('a', 'attendance_' + monday), undefined);
+  assert.equal(f.feed('a', 'teaching_' + monday), undefined);
+  assert.equal(f.store.get('notificationEvents/push-retry'), null);
+  assert.ok(f.feed('a', 'activity'));
+  assert.deepEqual(f.pushes.slice(initialPushes).map(push => push[1].split('_')[0]).sort(), ['homework', 'review']);
+  run(at('10:00'));
+  f.put('calendarState/revision', {});
+  f.put('academicCalendar/one', { startDate: monday, endDate: monday, active: false, suppressReminders: true });
+  f.put('academicCalendar/two', { startDate: tuesday, endDate: tuesday, active: true, suppressReminders: true });
+  run(at('10:15'));
+  assert.equal(f.feed('a', 'attendance_' + monday), undefined);
+  run(at('12:00'));
+  assert.equal(f.feed('a', 'attendance_' + monday).tier, 3);
+  run(at('18:00'));
+  assert.equal(f.feed('a', 'teaching_' + tuesday), undefined);
+  assert.equal(api.noticeClock(new Date('2027-01-04T16:59:59Z')).date, monday);
+  const afterMidnight = new Date('2027-01-04T17:00:00Z');
+  assert.equal(api.noticeClock(afterMidnight).date, tuesday);
+  run(afterMidnight);
+  assert.equal(f.feed('a', 'teaching_' + tuesday), undefined);
+  assert.equal(f.feed('a', 'old'), undefined);
+});
 
 test('WIB slots, evening personalization, grouping and deterministic schedule', () => {
   assert.equal(local('08:14').tier, 0);

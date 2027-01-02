@@ -8,6 +8,8 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 import { db } from "../firebase-init.js";
+import { canManageCalendar } from "../academic-calendar.js";
+import { initCalendar, renderCalendar } from "./academic-calendar.js";
 
 const BACKUP_COLLECTIONS = [
   "settings",
@@ -124,7 +126,7 @@ export function renderPengaturan(profile) {
     <section class="master-page" aria-labelledby="pengaturanTitle">
       <div class="master-page-header">
         <div><h1 id="pengaturanTitle" class="page-title">Pengaturan</h1><p class="page-description">Kelola akademik, identitas madrasah, sistem, dan pergantian tahun ajaran.</p></div>
-        <span id="pengaturanAccessLabel" class="master-count">${isAdmin ? "Akses Admin" : "Mode Baca"}</span>
+        <span id="pengaturanAccessLabel" class="master-count">${isAdmin ? "Akses Admin" : canManageCalendar(profile) ? "Kelola Kalender" : "Mode Baca"}</span>
       </div>
 
       <div id="settingsMenu" class="settings-menu-grid">
@@ -142,10 +144,11 @@ export function renderPengaturan(profile) {
             <form id="academicSettingsForm" class="settings-form">
               <label class="master-field"><span>Tahun Ajaran</span><input id="academicYear" name="academicYear" type="text" maxlength="20" placeholder="Contoh: 2026/2027" ${isAdmin ? "" : "readonly"}></label>
               <label class="master-field"><span>Semester</span><select id="academicSemester" name="academicSemester" ${isAdmin ? "" : "disabled"}><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></label>
-              <fieldset class="settings-holiday-fieldset"><legend>Hari Libur</legend><div id="academicHolidays">${["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"].map((day) => `<label><input type="checkbox" name="academicHolidays" value="${day}" ${isAdmin ? "" : "disabled"}> ${day}</label>`).join("")}</div></fieldset>
+              <fieldset class="settings-holiday-fieldset"><legend>Hari Libur Mingguan</legend><div id="academicHolidays">${["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"].map((day) => `<label><input type="checkbox" name="academicHolidays" value="${day}" ${isAdmin ? "" : "disabled"}> ${day}</label>`).join("")}</div></fieldset>
               ${isAdmin ? '<p id="academicFormStatus" class="settings-form-status" role="status" aria-live="polite"></p><button id="academicSaveButton" class="master-primary-button" type="submit">Simpan Akademik</button>' : ""}
             </form>
           </article>
+          ${renderCalendar(profile)}
         </section>
 
         <section class="settings-panel" data-settings-panel="school" hidden>
@@ -202,6 +205,7 @@ export function renderPengaturan(profile) {
 }
 export function initPengaturan(profile) {
   const isAdmin = profile.role === "admin";
+  const loadCalendar = initCalendar(profile);
   const statusLabel = document.querySelector("#pengaturanStatus");
   const academicFormStatus = document.querySelector("#academicFormStatus");
   const schoolFormStatus = document.querySelector("#schoolFormStatus");
@@ -427,6 +431,7 @@ export function initPengaturan(profile) {
     [...settingsDetail.querySelectorAll("[data-settings-panel]")].forEach((item) => { item.hidden = item !== panel; });
     settingsDetailTitle.textContent = [...settingsMenu.querySelectorAll("[data-settings-menu]")].find((item) => item.dataset.settingsMenu === menuKey)?.querySelector("strong")?.textContent || "Pengaturan";
     if (menuKey === "promotion" && isAdmin && !promotionLoaded) loadPromotionPreview();
+    if (menuKey === "academic") loadCalendar(true);
   }
 
   function nextAcademicYearValue(year) {
@@ -1049,4 +1054,5 @@ export function initPengaturan(profile) {
   systemWatermarkEnabledInput?.addEventListener("change", updateWatermarkSourceAvailability);
   backupButton?.addEventListener("click", exportBackup);
   loadSettings();
+  if (window.location.hash === "#pengaturan?tab=academic") showSettingsDetail("academic");
 }

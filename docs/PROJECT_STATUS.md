@@ -1,5 +1,12 @@
 # WONG MIT v2 - PROJECT STATUS
 
+## Sprint 3.5 · Rilis frontend
+
+- Kalender tersedia melalui Pengaturan → Akademik dan kartu Dashboard. CRUD dan impor tersedia bagi Admin dan Kepala Madrasah. Akun aktif lainnya mempunyai akses baca.
+- Pengguna menyetujui rilis frontend dari `main` dan mengonfirmasi bahwa Firestore Rules diterbitkan, indeks collection group `accountFeed.date` aktif, dan `Notifications.gs` disimpan di GAS tanpa error sintaks. Trigger `runNotificationScheduler` dihentikan sementara.
+- Verifikasi sebelum rilis mencakup 334 tes Node, 18 skenario Firestore Emulator, uji REST emulator, dan delapan kombinasi Chrome dengan data tiruan. UAT produksi Sprint 3.5 masih tertunda.
+- Detail template dan CSV ada di [Skema Firestore](FIRESTORE_SCHEMA.md#kalender-akademik). Perilaku penjadwal, kuota, dan aktivasi ada di [Pemberitahuan](NOTIFICATIONS.md#kalender-akademik-sprint-35).
+
 ## Checkpoint aktif — Sprint 3.4 · Selesai
 
 - Panel lonceng, badge, riwayat berhalaman, dan pengaturan notifikasi per browser tersedia di source utama. Riwayat menggabungkan pemberitahuan sistem dan aktivitas bermakna akun.
@@ -8,7 +15,7 @@
 - Frontend dirilis dari `main` di GitHub Pages. Pengguna mengonfirmasi API FCM, VAPID, akun layanan dan Script Properties sudah dikonfigurasi, `Notifications.gs` sudah disimpan di GAS, Firestore Rules sudah terbit, dan kedua indeks komposit `accountFeed` sudah berstatus Enabled.
 - Frontend Sprint 3.4 dirilis melalui `781f0f7`. Hotfix `64c76d2` menyediakan satu tautan Absensi per kelas dan menyerahkan penentuan mapel gabungan ke Mapel Otomatis. Aset kedua rilis telah dicocokkan dengan GitHub Pages.
 - Pengguna mengonfirmasi UAT produksi berhasil untuk pemberitahuan dan aktivitas akun, pengingat absensi individual, hotfix tautan absensi gabungan, dan push saat aplikasi ditutup.
-- Pemantauan kuota produksi selama 3–7 hari kegiatan sekolah normal masih terjadwal. Berikutnya adalah Sprint 3.5, Kalender Akademik & Hari Libur. [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md) · [Roadmap](ROADMAP.md)
+- Pemantauan kuota produksi selama 3–7 hari kegiatan sekolah normal masih terjadwal. [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md) · [Roadmap](ROADMAP.md)
 
 ## Checkpoint sebelumnya — Sprint 3.3 · 2 Januari 2027
 

@@ -299,7 +299,8 @@ export function renderAccountFeed() {
   return `<section class="account-feed account-card" aria-labelledby="accountFeedTitle">
     <h1 class="page-title" id="accountFeedTitle" tabindex="-1">Pemberitahuan &amp; Aktivitas</h1>${listMarkup()}
     <nav class="notice-pages" aria-label="Halaman pemberitahuan"><button type="button" data-notice-prev disabled>Sebelumnya</button>
-      <span data-notice-page aria-live="polite">Halaman 1</span><button type="button" data-notice-next disabled>Berikutnya</button></nav>
+      <span data-notice-page aria-live="polite">Halaman 1</span><button type="button" data-notice-next disabled>Berikutnya</button>
+      <button type="button" data-notice-refresh>Muat Ulang</button></nav>
   </section>`;
 }
 
@@ -341,8 +342,8 @@ export function initAccountFeed(profile) {
   }
   root.addEventListener("click", event => {
     const button = event.target.closest("[data-notice-filter]");
-    if (button) {
-      filter = button.dataset.noticeFilter;
+    if (button || event.target.closest("[data-notice-refresh]")) {
+      if (button) filter = button.dataset.noticeFilter;
       page = 0;
       cursors.length = 1;
       setFilter(root, filter);

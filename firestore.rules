@@ -224,6 +224,43 @@
         allow write: if isAdmin();
       }
 
+      match /calendarState/revision {
+        allow get: if isAdmin() || isHeadmaster();
+        allow create, update: if (isAdmin() || isHeadmaster())
+          && request.resource.data.keys().hasOnly(['updatedAt'])
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /academicCalendar/{entryId} {
+        function calendarRevisionWritten() {
+          return getAfter(/databases/$(database)/documents/calendarState/revision).data.updatedAt == request.time;
+        }
+
+        function calendarDate(value) {
+          return value is string && value.matches('[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+        }
+
+        function validEntry(data) {
+          return data.keys().hasOnly([
+              'name', 'type', 'startDate', 'endDate', 'description', 'active',
+              'suppressReminders', 'source', 'importKey'
+            ])
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+            && data.type in ['Libur Nasional', 'Libur Keagamaan', 'Cuti Bersama', 'Libur Semester',
+              'Libur Khusus Madrasah', 'Kegiatan Yayasan', 'Kegiatan Akademik', 'Lainnya']
+            && calendarDate(data.startDate) && calendarDate(data.endDate) && data.startDate <= data.endDate
+            && data.description is string && data.description.size() <= 400
+            && data.active is bool && data.suppressReminders is bool
+            && data.source in ['manual', 'csv', 'skb-2027-2026']
+            && data.importKey is string && data.importKey.size() <= 250;
+        }
+
+        allow read: if activeUser();
+        allow create, update: if (isAdmin() || isHeadmaster())
+          && validEntry(request.resource.data) && calendarRevisionWritten();
+        allow delete: if (isAdmin() || isHeadmaster()) && calendarRevisionWritten();
+      }
+
       match /teachers/{documentId} {
         allow read: if activeUser();
         allow create, delete: if isAdmin();

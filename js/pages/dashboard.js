@@ -12,12 +12,31 @@ import { roleLabels } from "../role-label.js";
 
 import { homeworkReminderWindow, jakartaDate } from "../jakarta-time.js";
 import { saveHomework } from "../account-activity.js";
+import { CALENDAR_ICON, calendarDateLabel, dashboardCalendar } from "../academic-calendar.js";
 
 let dashboardHomeworkTimer = null;
 let dashboardQuickAccessState = null;
 const DASHBOARD_MASTER_CACHE_TTL_MS = 5 * 60 * 1000;
 let dashboardMasterDataCache = null;
 let dashboardMasterDataPromise = null;
+let dashboardCalendarCache;
+
+window.addEventListener("wongmit:calendar-updated", () => { dashboardCalendarCache = null; });
+
+function loadDashboardCalendar(uid, today) {
+  if (dashboardCalendarCache?.uid === uid && dashboardCalendarCache.today === today &&
+      Date.now() - dashboardCalendarCache.loadedAt < DASHBOARD_MASTER_CACHE_TTL_MS) {
+    return dashboardCalendarCache.promise;
+  }
+  const promise = getDocs(query(collection(db, "academicCalendar"), where("endDate", ">=", today)))
+    .then(snapshot => dashboardCalendar(snapshot.docs.map(row => row.data()), today))
+    .catch(error => {
+      if (dashboardCalendarCache?.promise === promise) dashboardCalendarCache = null;
+      throw error;
+    });
+  dashboardCalendarCache = { uid, today, loadedAt: Date.now(), promise };
+  return promise;
+}
 
 document.addEventListener("click", (event) => {
   const state = dashboardQuickAccessState;
@@ -145,6 +164,8 @@ export function renderDashboard(profile) {
         </div>
       </div>
 
+      <a id="dashboardCalendar" class="calendar-dashboard" href="#pengaturan?tab=academic" hidden></a>
+
       <div class="dashboard-stat-grid">
         <article class="dashboard-stat-card"><span class="dashboard-stat-icon" aria-hidden="true">♙</span><div><small>Siswa</small><strong id="dashboardStudentCount">-</strong></div></article>
         <article class="dashboard-stat-card"><span class="dashboard-stat-icon" aria-hidden="true">♙</span><div><small>Guru</small><strong id="dashboardTeacherCount">-</strong></div></article>
@@ -195,6 +216,16 @@ export function renderDashboard(profile) {
 }
 
 export function initDashboard(profile) {
+  const calendar = document.querySelector("#dashboardCalendar");
+  loadDashboardCalendar(profile.uid, jakartaDate()).then(({ ongoing, ongoingCount, next }) => {
+    if (!calendar.isConnected || (!ongoing && !next)) return;
+    const item = (entry, label) => entry ? `<span class="calendar-dashboard-item"><small>${label}</small>
+      <strong>${escapeHtml(entry.name)}</strong><small>${calendarDateLabel(entry)}</small></span>` : "";
+    const ongoingLabel = ongoingCount > 1 ? `Berlangsung · +${ongoingCount - 1} lainnya` : "Berlangsung";
+    calendar.innerHTML = `<span class="calendar-dashboard-icon" title="Kalender Akademik">${CALENDAR_ICON}</span>` +
+      item(ongoing, ongoingLabel) + item(next, "Terdekat");
+    calendar.hidden = false;
+  }).catch(() => { /* Kalender dapat dimuat kembali saat Dashboard dibuka. */ });
   const statusLabel = document.querySelector("#dashboardStatus");
   const greetingElement = document.querySelector("#dashboardGreeting");
   const academicYearElement = document.querySelector("#dashboardAcademicYear");

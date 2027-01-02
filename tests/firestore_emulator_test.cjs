@@ -27,9 +27,77 @@ async function runTest() {
     });
     await verifyPlans(testEnv);
     await verifyAccountFeed(testEnv);
+    await verifyAcademicCalendar(testEnv);
   } finally {
     await testEnv.cleanup();
   }
+}
+
+async function verifyAcademicCalendar(testEnv) {
+  const guru = testEnv.authenticatedContext('guru_uid').firestore();
+  const head = testEnv.authenticatedContext('kepala_uid').firestore();
+  const admin = testEnv.authenticatedContext('admin_uid').firestore();
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  const calendar = 'academicCalendar/whq';
+  const marker = 'calendarState/revision';
+  const whq = {
+    name: 'WHQ (Walimatul Hidaq)', type: 'Kegiatan Yayasan', startDate: '2027-01-04', endDate: '2027-01-05',
+    description: 'Yayasan Islamadina', active: true, suppressReminders: true, source: 'manual', importKey: ''
+  };
+  async function change(db, action) {
+    return db.runTransaction(async transaction => {
+      const revision = db.doc(marker);
+      await transaction.get(revision);
+      action(transaction, db.doc(calendar));
+      transaction.set(revision, { updatedAt: serverTimestamp() });
+    });
+  }
+  console.log('Sprint 3.5 — kalender dapat dibaca akun aktif, pengelolaan dibatasi Admin dan Kepala Madrasah');
+  await assertSucceeds(change(head, (tx, ref) => tx.set(ref, whq)));
+  await assertSucceeds(guru.doc(calendar).get());
+  await assertSucceeds(guru.collection('academicCalendar').where('endDate', '>=', '2027-01-04').get());
+  await assertFails(visitor.doc(calendar).get());
+  await assertFails(guru.doc(marker).get());
+  const denied = guru.batch();
+  denied.set(guru.doc(calendar), { ...whq, active: false });
+  denied.set(guru.doc(marker), { updatedAt: serverTimestamp() });
+  await assertFails(denied.commit());
+  await assertSucceeds(change(admin, (tx, ref) => tx.update(ref, { active: false })));
+  await assertSucceeds(change(head, (tx, ref) => tx.update(ref, { active: true })));
+  await assertFails(head.doc('settings/school').set({ name: 'Madrasah sintetis' }));
+  await assertFails(head.doc('settings/academic').set({ holidays: ['Senin'] }));
+  await assertFails(head.doc('settings/system').set({ maintenanceMode: true }));
+
+  console.log('Sprint 3.5 — validasi skema dan marker atomik untuk impor kalender');
+  await assertFails(head.doc(calendar).update({ active: false }));
+  await assertFails(change(admin, (tx, ref) => tx.update(ref, { endDate: '2026-12-01' })));
+  await assertFails(change(head, (tx, ref) => tx.update(ref, { type: 'Jenis tak dikenal' })));
+  await assertSucceeds(change(head, tx => {
+    for (let i = 0; i < 250; i++) tx.set(head.doc('academicCalendar/import_' + i), {
+      ...whq, name: 'Data CSV ' + i, active: false, source: 'csv', importKey: String(i)
+    });
+  }));
+  await assertSucceeds(change(head, (tx, ref) => tx.delete(ref)));
+
+  console.log('Sprint 3.5 — guru dapat menyimpan dan merevisi absensi ketika pengingat dinonaktifkan');
+  await assertSucceeds(change(admin, (tx, ref) => tx.set(ref, whq)));
+  const session = guru.doc('attendance/2027-01-04__4a__mat');
+  const records = session.collection('records');
+  const eventSource = { uid: 'guru_uid', type: 'attendance', sourceId: session.id };
+  for (const [eventId, status] of [['cal_save', 'Hadir'], ['cal_revision', 'Izin']]) {
+    const batch = guru.batch();
+    batch.set(session, {
+      date: whq.startDate, classId: '4a', subjectId: 'mat', academicYear: '2026/2027',
+      teacherId: 't1', updatedBy: 'guru_uid', submittedByUid: 'guru_uid', submittedByName: 'Guru', updatedAt: serverTimestamp()
+    }, { merge: true });
+    batch.set(records.doc('s1'), { studentId: 's1', status, updatedAt: serverTimestamp() });
+    batch.set(guru.doc('notificationEvents/' + eventId), { ...eventSource, createdAt: serverTimestamp() });
+    batch.set(guru.doc('users/guru_uid/accountFeed/' + eventId), {
+      category: 'activity', kind: 'attendance-saved', unread: false, createdAt: serverTimestamp()
+    });
+    await assertSucceeds(batch.commit());
+  }
+  assert.equal((await assertSucceeds(records.doc('s1').get())).data().status, 'Izin');
 }
 
 async function verifyAccountFeed(testEnv) {

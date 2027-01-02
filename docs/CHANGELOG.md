@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Sprint 3.5 · Kalender Akademik & Hari Libur · Rilis frontend
+
+- Pengaturan Akademik menampilkan kalender kepada akun aktif. Admin dan Kepala Madrasah dapat menambah, mengedit, menonaktifkan, serta menghapus kegiatan. Kalender dapat dicari dan difilter menurut tahun, jenis, dan status.
+- Template 2027 memuat 18 hari libur nasional dan 8 hari cuti bersama sesuai SKB 3 Menteri. Impor pilihan template dan CSV menyediakan pratinjau, konfirmasi, serta deduplikasi yang mempertahankan entri tersimpan.
+- Dashboard menampilkan kegiatan berlangsung dan terdekat. Scheduler WIB menghormati libur mingguan dan kegiatan aktif yang menonaktifkan pengingat, serta membatalkan pengingat mengajar dan absensi terdahulu untuk tanggal tersebut.
+- Absensi Harian tetap dapat disimpan dan direvisi. PR, tinjauan Pustaka, aktivitas akun, dan retensi pemberitahuan mengikuti alur Sprint 3.4.
+- Pengguna mengonfirmasi penerbitan Rules, indeks `accountFeed.date` aktif, dan penyimpanan `Notifications.gs` di GAS tanpa error sintaks. Trigger dihentikan sementara dan UAT produksi masih tertunda.
+
 ## Sprint 3.4 · Penutupan
 
 - Pengguna mengonfirmasi UAT produksi berhasil untuk pemberitahuan dan aktivitas akun, pengingat absensi individual, tautan absensi gabungan, dan push saat aplikasi ditutup. Sprint 3.4 selesai.

@@ -29,6 +29,8 @@ Rules Sprint 3.4 sudah diterbitkan dan kedua indeks komposit `accountFeed` berst
 | `subjects/{subjectId}` | `name`, `group`, `status`, `legacy` (saat create), `createdAt`, `updatedAt`. |
 | `teachingAssignments/{id}` | `teacherId`, `classId`, `subjectId`, `days` (array), `status`, timestamp. |
 | `settings/academic` | `academicYear`, `semester`, `holidays`, `updatedAt`. |
+| `academicCalendar/{entryId}` | `name`, `type`, `startDate`, `endDate`, `description`, `active`, `suppressReminders`, `source`, `importKey`. |
+| `calendarState/revision` | `updatedAt` dengan timestamp server setiap mutasi kalender. |
 | `settings/school` | `name`, `address`, `headmasterName`, `principalName`, `principalNip`, `schoolLogoDataUrl`, `headmasterSignatureDataUrl`, `schoolStampDataUrl`, `updatedAt`. |
 | `settings/system` | `appName`, `tagline`, `version`, `maintenanceMode`, `appLogoDataUrl`, `faviconDataUrl`, `watermarkEnabled` (boolean), `watermarkSource` (`"aplikasi"` / `"sekolah"`), `updatedAt`. |
 | `attendance/{date__classId__subjectId}` | `date`, `classId`, `subjectId`, `teacherId`, `academicYear`, `createdBy`, `updatedBy`, `submittedByUid`, `submittedByName`, `isSubstitute`, timestamp. |
@@ -41,6 +43,15 @@ Rules Sprint 3.4 sudah diterbitkan dan kedua indeks komposit `accountFeed` berst
 | `digitalBooks/{bookId}` | `title`, `category`, `grade`, `subject`, `bookType`, `driveUrl`, `driveFileId`, `coverUrl`, `createdByUid`, `createdByName`, timestamp. |
 
 `activityLogs` dipakai jalur backup/restore. Riwayat individual Sprint 3.4 memakai `accountFeed`.
+
+## Kalender Akademik
+
+- Tanggal memakai `YYYY-MM-DD` WIB dengan kedua ujung rentang inklusif. `active` menentukan apakah kegiatan tampil di Dashboard dan berlaku untuk penjadwal. `suppressReminders` memengaruhi pengingat mengajar dan absensi ketika kegiatan aktif.
+- Akun aktif dapat membaca kalender. Admin dan Kepala Madrasah dapat membuat, mengubah, dan menghapus entri dengan memperbarui dokumen revisi pada transaksi yang sama. Rules mempertahankan hak Admin pada `settings`, termasuk libur mingguan.
+- Template tahun 2027 bersumber dari SKB 3 Menteri Nomor 1205 Tahun 2026, Nomor 3 Tahun 2026, dan Nomor 2 Tahun 2026, ditetapkan 15 September 2026. Terdapat 17 entri libur nasional untuk 18 hari, termasuk 10–11 Maret, dan 8 entri cuti bersama untuk 8 hari, termasuk 9, 12, dan 15 Maret. Entri template diawali nonaktif, dengan pilihan mengaktifkan saat konfirmasi. [Lampiran SKB dari JDIH PANRB](https://jdih.menpan.go.id/dokumen-hukum/keputusan-bersama-menteri-agama-menteri-ketenagakerjaan-dan-menteri-pendayagunaan-aparatur-negara-2131) · [Ringkasan Kemensetneg](https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027/)
+- Gunakan tambah manual untuk WHQ (Walimatul Hidaq), kegiatan tahunan Yayasan Islamadina yang melibatkan MITA. Jenis yang sesuai adalah **Kegiatan Yayasan**. Pengelola memilih opsi pengingat sesuai kebutuhan.
+- Format CSV mengikuti template di layar. Gunakan tanggal ISO, nilai `true` atau `false` pada kedua kolom pilihan, dan kutip nilai yang memuat koma atau baris baru. Tanggal selesai kosong berarti satu hari. Preview menandai kesalahan dan dapat ditinjau sebelum impor. Maksimal 250 entri atau 256 KB per berkas.
+- Deduplikasi impor memakai nama yang dinormalisasi dan tanggal inklusif. `importKey` menyimpan identitas asal entri template atau CSV agar impor ulang tetap melewati entri yang sudah diedit. Entri manual yang cocok dipertahankan. Kalender memiliki penyimpanan tersendiri di luar snapshot Backup & Restore versi 1.
 
 ## Pemberitahuan dan aktivitas Sprint 3.4
 

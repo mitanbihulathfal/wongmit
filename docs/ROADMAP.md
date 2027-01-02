@@ -16,9 +16,13 @@
 - Rapikan sampul yang gagal dimuat serta file sumber katalog Drive bila diperlukan.
 - Jaga dokumentasi, pengujian permanen, dan catatan rilis tetap sesuai dengan perubahan yang disetujui.
 
-## Sprint 3.5 — Kalender Akademik & Hari Libur
+## Sprint 3.5 — Kalender Akademik & Hari Libur · Rilis frontend
 
-- Rencanakan pengelolaan kalender akademik dan hari libur, termasuk pengaruhnya pada jadwal dan pengingat absensi.
+- Rilis frontend dari `main` mencakup kalender akademik, template SKB 2027, impor CSV, kartu Dashboard, dan integrasi pengingat. Trigger pemberitahuan dihentikan sementara. UAT produksi masih tertunda.
+
+## Sprint 3.6 — Panduan Penyiapan dan Kesiapan Operasional
+
+- Panduan penyiapan dan kesiapan operasional dijadwalkan untuk sprint berikutnya.
 
 ## Backlog yang dipertahankan
 

@@ -18,6 +18,49 @@ function noticeDay(date) {
   return NOTICE_DAYS[new Date(date + 'T12:00:00+07:00').getUTCDay()];
 }
 
+function noticeCalendarPolicy(store, clock) {
+  const academic = store.get('settings/academic')?.data;
+  const revision = store.get('calendarState/revision')?.version || '';
+  const weekly = String(academic?.holidays || '').split(',').map(day => day.trim());
+  const days = NOTICE_DAYS.filter(day => weekly.includes(day));
+  const earliest = new Date(Date.parse(clock.date) - 30 * NOTICE_DAY_MS).toISOString().slice(0, 10);
+  let ranges = [];
+  if (revision) {
+    const cacheKey = 'notice-calendar:' + clock.date + ':' + revision;
+    let cached;
+    try { cached = CacheService.getScriptCache().get(cacheKey); } catch (_) { /* Read Firestore. */ }
+    if (cached) ranges = JSON.parse(cached);
+    else {
+      ranges = store.query('academicCalendar', {
+        where: noticeFilter('endDate', 'GREATER_THAN_OR_EQUAL', earliest),
+        fields: ['startDate', 'endDate', 'active', 'suppressReminders']
+      }).filter(row => row.data.active === true && row.data.suppressReminders === true)
+        .map(row => [row.data.startDate, row.data.endDate]);
+      try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(ranges), 21600); } catch (_) { /* Cache is optional. */ }
+    }
+  }
+  return {
+    academic, earliest, version: JSON.stringify([revision, days]),
+    blocks: date => days.includes(noticeDay(date)) || ranges.some(pair => pair[0] <= date && date <= pair[1])
+  };
+}
+
+function noticeCancelCalendar(store, clock, calendar) {
+  const dates = [];
+  for (let day = Date.parse(calendar.earliest); day <= Date.parse(clock.tomorrow); day += NOTICE_DAY_MS) {
+    const date = new Date(day).toISOString().slice(0, 10);
+    if (calendar.blocks(date)) dates.push(date);
+  }
+  for (let offset = 0; offset < dates.length; offset += 30) {
+    const rows = store.query('accountFeed', { group: true,
+      where: noticeFilter('date', 'IN', dates.slice(offset, offset + 30)),
+      fields: ['category', 'kind', 'date'] });
+    const reminders = rows.filter(({ id, data }) => data.category === 'notification' &&
+      (data.kind === 'teaching' || data.kind === 'attendance') && id === data.kind + '_' + data.date);
+    for (let start = 0; start < reminders.length; start += 350) store.remove(reminders.slice(start, start + 350));
+  }
+}
+
 function noticeActive(item) {
   return Boolean(item && (!item.status || item.status === 'Aktif'));
 }
@@ -321,9 +364,9 @@ function noticeMaster(store, days) {
   };
 }
 
-function noticeAttendanceReader(store, assignments) {
+function noticeAttendanceReader(store, assignments, calendar) {
   const rosters = new Map();
-  let academicYear;
+  let academicYear = calendar ? calendar.academic?.academicYear || '' : undefined;
   return (row, needsSubject) => {
     const { classId, date, subjectId } = row.data;
     if (row.id !== date + '__' + classId + '__' + subjectId) return [];
@@ -347,9 +390,10 @@ function noticeAttendanceReader(store, assignments) {
   };
 }
 
-function noticeScheduled(store, clock, now) {
+function noticeScheduled(store, clock, now, calendar) {
   const evening = clock.slot === 'evening';
   const date = evening ? (clock.teachingDate || clock.tomorrow) : clock.date;
+  if (calendar && calendar.blocks(date)) return;
   const master = noticeMaster(store, [noticeDay(date)]);
   const recipients = noticeSchedule(master, date);
   if (evening) {
@@ -368,7 +412,7 @@ function noticeScheduled(store, clock, now) {
   const items = recipients.flatMap(entry => entry.items);
   const classes = new Set(items.map(item => item.classId));
   const needed = new Set(items.map(item => JSON.stringify([item.classId, item.subjectId])));
-  const resolve = noticeAttendanceReader(store, master.assignments);
+  const resolve = noticeAttendanceReader(store, master.assignments, calendar);
   for (const row of store.query('attendance', { where: noticeFilter('date', 'EQUAL', date),
     fields: ['classId', 'date', 'subjectId', 'subjectIds', 'teacherId', 'isSubstitute', 'academicYear'] })) {
     if (!classes.has(row.data.classId)) continue;
@@ -419,11 +463,12 @@ function noticeHomework(store, row, now, activeUsers) {
   }
 }
 
-function noticeAttendanceEvent(store, row) {
+function noticeAttendanceEvent(store, row, calendar) {
   const session = store.get('attendance/' + row.data.sourceId);
   if (!session || session.data.submittedByUid !== row.data.uid) return;
   const { classId, date } = session.data;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
+  if (calendar && calendar.blocks(date)) return;
   const classKey = date + '__' + classId;
   const entries = store.query('accountFeed', { group: true,
     where: noticeFilter('attendanceKeys', 'ARRAY_CONTAINS', classKey) });
@@ -432,7 +477,7 @@ function noticeAttendanceEvent(store, row) {
     fields: ['classId', 'subjectId', 'days', 'teacherId', 'status'] });
   const remainingSubjects = new Set(entries.flatMap(entry => entry.data.classes
     .filter(group => group.classId === classId).flatMap(group => group.subjects.map(subject => subject.id))));
-  const completed = new Set(noticeAttendanceReader(store, assignments)(session, id => remainingSubjects.has(id)));
+  const completed = new Set(noticeAttendanceReader(store, assignments, calendar)(session, id => remainingSubjects.has(id)));
   if (!completed.size) return;
   for (const entry of entries) {
     if (!entry.data.classes.some(group => group.classId === classId &&
@@ -445,10 +490,23 @@ function noticeAttendanceEvent(store, row) {
   }
 }
 
-function noticeRetryPush(store, row, now) {
+function noticeRetryPush(store, row, now, calendar) {
   const data = row.data;
   const age = +now - Date.parse(data.createdAt);
   if (age < 60000) return false;
+  const reminder = /^(teaching|attendance)_(\d{4}-\d{2}-\d{2})$/.exec(data.sourceId);
+  if (reminder && calendar === null && age < 45 * 60000) return false;
+  if (reminder && calendar) {
+    const clock = noticeClock(now);
+    const date = reminder[2];
+    const expired = reminder[1] === 'attendance'
+      ? date !== clock.date || clock.minute >= NOTICE_SLOTS[data.tier - 1] + 60
+      : date < clock.date;
+    if (expired || calendar.blocks(date)) {
+      store.remove([row]);
+      return true;
+    }
+  }
   const current = age < 45 * 60000 ? store.get(noticeFeedPath(data.uid, data.sourceId)) : null;
   const device = current?.data.unread && (current.data.tier || 0) === data.tier &&
     store.get('users/' + data.uid)?.data.isActive === true
@@ -462,7 +520,7 @@ function noticeRetryPush(store, row, now) {
   return true;
 }
 
-function noticeProcessEvents(store, now) {
+function noticeProcessEvents(store, now, calendar) {
   const events = store.query('notificationEvents', { limit: 75, orderBy: { field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' } });
   const processed = [];
   const retries = [];
@@ -483,7 +541,10 @@ function noticeProcessEvents(store, now) {
           } catch (error) {
             if (!noticeConflict(error)) throw error;
           }
-        } else if (data.type === 'attendance') noticeAttendanceEvent(store, row);
+        } else if (data.type === 'attendance') {
+          if (calendar === null) continue;
+          noticeAttendanceEvent(store, row, calendar);
+        }
         else if (data.type === 'homework') {
           const source = store.get('homeworks/' + data.sourceId);
           if (source?.data.createdByUid === data.uid) noticeHomework(store, source, now);
@@ -505,7 +566,7 @@ function noticeProcessEvents(store, now) {
   }
   store.remove(processed);
   // Process saved attendance and completed homework first, then recheck remaining pushes.
-  for (const row of retries) noticeRetryPush(store, row, now);
+  for (const row of retries) noticeRetryPush(store, row, now, calendar);
 }
 
 function noticeCleanup(store, now) {
@@ -536,6 +597,17 @@ function runNotificationScheduler() {
     const config = noticeConfig(props);
     if (!config) return;
     const store = noticeStore(config);
+    let calendar = null;
+    try { calendar = noticeCalendarPolicy(store, clock); }
+    catch (_) { console.warn('Kalender belum dapat dibaca. Pengingat mengajar dan absensi ditunda.'); }
+    if (calendar && props.getProperty('NOTICES_CALENDAR_VERSION') !== calendar.version) {
+      try {
+        noticeCancelCalendar(store, clock, calendar);
+        props.setProperty('NOTICES_CALENDAR_VERSION', calendar.version);
+      } catch (_) {
+        console.warn('Pembatalan pengingat kalender akan dicoba kembali.');
+      }
+    }
     function attempt(name, key, work, limit = 5) {
       const retryKey = 'NOTICES_RETRY_' + name;
       const retry = JSON.parse(props.getProperty(retryKey) || '{}');
@@ -551,8 +623,8 @@ function runNotificationScheduler() {
         console.warn('Pekerjaan pemberitahuan gagal dan akan dicoba kembali: ' + name);
       }
     }
-    if (attendance) attempt('ATTENDANCE', attendanceKey, () => noticeScheduled(store, { ...clock, slot: 'attendance' }, now));
-    if (teaching) attempt('TEACHING', teachingDate, () => noticeScheduled(store, { ...clock, slot: 'evening', teachingDate }, now));
+    if (attendance && calendar) attempt('ATTENDANCE', attendanceKey, () => noticeScheduled(store, { ...clock, slot: 'attendance' }, now, calendar));
+    if (teaching && calendar) attempt('TEACHING', teachingDate, () => noticeScheduled(store, { ...clock, slot: 'evening', teachingDate }, now, calendar));
     if (homework) attempt('HOMEWORK', homeworkDate, () => {
       const rows = store.query('homeworks', { where: noticeFilter('dueDate', 'EQUAL', homeworkDate),
         fields: ['createdByUid', 'done', 'text', 'dueDate', 'classId', 'subjectId', 'chapterId'] });
@@ -564,7 +636,7 @@ function runNotificationScheduler() {
       }
     });
     if (events) {
-      try { noticeProcessEvents(store, now); } catch (_) { console.warn('Antrean pemberitahuan belum dapat diproses.'); }
+      try { noticeProcessEvents(store, now, calendar); } catch (_) { console.warn('Antrean pemberitahuan belum dapat diproses.'); }
     }
     if (cleanup) attempt('CLEANUP', clock.date, () => noticeCleanup(store, now));
   } catch (_) {

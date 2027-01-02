@@ -12,6 +12,7 @@ Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML
 | `js/pages/guru.js`, `siswa.js`, `kelas.js`, `mapel.js`, `gurumengajar.js` | Master guru, siswa, kelas, mata pelajaran, dan jadwal atau penugasan. |
 | `js/pages/penilaian.js`, `pustaka.js` | Perangkat Ajar (`#penilaian`), acuan TP/CP, tahapan, nilai harian dan Rekap Siap RDM, serta katalog buku, publikasi, dan peninjauan. Pilihan acuan semester dan tampilan katalog disimpan di browser. |
 | `js/pages/pengaturan.js`, `akun.js` | Pengaturan sekolah, akademik dan sistem, kenaikan/kelulusan, snapshot JSON, serta profil akun. `app.js` mendengarkan perubahan pengaturan sistem dan sekolah. |
+| `js/pages/academic-calendar.js`, `js/academic-calendar.js` | Kalender Akademik, validasi dan impor CSV, template SKB resmi, serta proyeksi kegiatan berlangsung dan terdekat. |
 | `js/export-layout.js`, `export-ui.js`, `pdf-export.js`, `print-utils.js` | Layout ekspor, status UI, kop dan footer PDF, serta fungsi cetak termasuk kartu CR80. |
 | `js/teaching-export.js`, `teaching-plan-identity.js` | Proyeksi konten ajar tanpa nilai siswa, ekspor DOCX/PDF pribadi dan publikasi, serta pilihan acuan, kunci tautan bab, dan pengurutan item. |
 | `firestore.rules`, `docs/` | Kebijakan akses data default-deny dan dokumentasi, termasuk arsip v1. |
@@ -25,6 +26,12 @@ Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML
 - Sejak hotfix `64c76d2`, pengingat absensi menampilkan daftar mapel per kelas dan mengirim kelas serta tanggal melalui tautan. Mapel Otomatis menentukan cakupan sesi berdasarkan penugasan akun.
 - `js/device-push.js` mengelola izin dan ikatan perangkat per akun. `firebase-messaging-sw.js` berada di root aplikasi sehingga cakupannya sesuai dengan `/wongmit/` pada GitHub Pages. Data push hanya memuat pengenal ikatan dan pengenal pesan, sedangkan detail tampil setelah pengguna membuka aplikasi.
 - Kebijakan retensi, langkah aktivasi, dan estimasi kuota tercatat di [Pemberitahuan dan aktivitas akun](NOTIFICATIONS.md).
+
+## Kalender Akademik Sprint 3.5
+
+- Pengaturan → Akademik memuat kalender saat panel dibuka. Transaksi simpan, hapus, dan impor memakai dokumen revisi yang sama. Transaksi impor membaca entri terbaru untuk melewati duplikat. Perubahan revisi selama pengecekan memicu pengulangan transaksi.
+- Dashboard membaca kegiatan yang tanggal selesainya masih relevan. Kueri tunggal disimpan dalam cache lima menit menurut akun dan tanggal WIB, lalu hasilnya dipakai untuk kegiatan aktif yang berlangsung dan yang terdekat. Klik kartu membuka tab Akademik lewat hash aplikasi.
+- GAS memakai aturan kalender untuk pengingat mengajar dan absensi saja. Deteksi versi perubahan memakai pengaturan libur mingguan dan revisi kalender. Alur simpan Absensi Harian tetap mengikuti modul absensi.
 
 ## Dependensi
 
