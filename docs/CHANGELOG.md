@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Sprint 3.5 · Penutupan
+
+- Pengguna mengonfirmasi UAT produksi berhasil, termasuk hotfix UI `05115eb`. Sprint 3.5 selesai setelah rilis awal `6cd1fdb` dan verifikasi aset kedua rilis pada GitHub Pages.
+- Sprint 3.6 adalah Panduan Penyiapan dan Kesiapan Operasional WONG MIT. [Status rilis dan batas verifikasi](PROJECT_STATUS.md)
+
 ## Hotfix Sprint 3.5 · Tampilan Kalender Akademik
 
 - UAT produksi Sprint 3.5 berhasil menurut konfirmasi pengguna.
@@ -12,7 +17,7 @@
 - Template 2027 memuat 18 hari libur nasional dan 8 hari cuti bersama sesuai SKB 3 Menteri. Impor pilihan template dan CSV menyediakan pratinjau, konfirmasi, serta deduplikasi yang mempertahankan entri tersimpan.
 - Dashboard menampilkan kegiatan berlangsung dan terdekat. Scheduler WIB menghormati libur mingguan dan kegiatan aktif yang menonaktifkan pengingat, serta membatalkan pengingat mengajar dan absensi terdahulu untuk tanggal tersebut.
 - Absensi Harian tetap dapat disimpan dan direvisi. PR, tinjauan Pustaka, aktivitas akun, dan retensi pemberitahuan mengikuti alur Sprint 3.4.
-- Pengguna mengonfirmasi penerbitan Rules, indeks `accountFeed.date` aktif, dan penyimpanan `Notifications.gs` di GAS tanpa error sintaks. Trigger dihentikan sementara dan UAT produksi masih tertunda.
+- Saat rilis awal, pengguna mengonfirmasi penerbitan Rules, indeks `accountFeed.date` aktif, dan penyimpanan `Notifications.gs` di GAS tanpa error sintaks. Trigger dihentikan sementara dan UAT produksi saat itu masih tertunda.
 
 ## Sprint 3.4 · Penutupan
 

@@ -16,11 +16,11 @@
 - Rapikan sampul yang gagal dimuat serta file sumber katalog Drive bila diperlukan.
 - Jaga dokumentasi, pengujian permanen, dan catatan rilis tetap sesuai dengan perubahan yang disetujui.
 
-## Sprint 3.5 — Kalender Akademik & Hari Libur · Rilis frontend
+## Sprint 3.5 — Kalender Akademik & Hari Libur · Selesai
 
-- Rilis frontend dari `main` mencakup kalender akademik, template SKB 2027, impor CSV, kartu Dashboard, dan integrasi pengingat. Trigger pemberitahuan dihentikan sementara. UAT produksi masih tertunda.
+- Kalender akademik, template SKB 2027, impor CSV, popup Dashboard dan integrasi pengingat telah dirilis. Pengguna mengonfirmasi UAT produksi berhasil, termasuk hotfix `05115eb`. [Status rilis dan verifikasi](PROJECT_STATUS.md)
 
-## Sprint 3.6 — Panduan Penyiapan dan Kesiapan Operasional
+## Sprint 3.6 — Panduan Penyiapan dan Kesiapan Operasional WONG MIT
 
 - Panduan penyiapan dan kesiapan operasional dijadwalkan untuk sprint berikutnya.
 

@@ -1,6 +1,6 @@
 # WONG MIT v2 - ARCHITECTURE
 
-Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
+Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan sebagai SPA statis HTML, CSS, dan JavaScript native di [GitHub Pages](https://mitanbihulathfal.github.io/wongmit/). Firebase Authentication dan Cloud Firestore proyek `wongmit-app` menangani sesi dan data. Google Drive menyimpan PDF Pustaka Digital. Google Apps Script menjalankan AI Bridge dengan deployment tersendiri.
 
 ## Struktur dan modul
 
@@ -30,7 +30,8 @@ Baseline frontend produksi Sprint 3.4. WONG MIT berjalan sebagai SPA statis HTML
 ## Kalender Akademik Sprint 3.5
 
 - Pengaturan → Akademik memuat kalender saat panel dibuka. Transaksi simpan, hapus, dan impor memakai dokumen revisi yang sama. Transaksi impor membaca entri terbaru untuk melewati duplikat. Perubahan revisi selama pengecekan memicu pengulangan transaksi.
-- Dashboard membaca kegiatan yang tanggal selesainya masih relevan. Kueri tunggal disimpan dalam cache lima menit menurut akun dan tanggal WIB, lalu hasilnya dipakai untuk kegiatan aktif yang berlangsung dan yang terdekat. Klik kartu membuka tab Akademik lewat hash aplikasi.
+- Dashboard membaca kegiatan yang tanggal selesainya masih relevan. Kueri disimpan dalam cache lima menit menurut akun dan tanggal WIB. Kartu menampilkan kegiatan berlangsung dan terdekat. Klik kartu membuka popup baca-saja bagi semua akun dengan tahun ajaran, semester, libur mingguan, dan daftar kegiatan aktif yang diurutkan berdasarkan tanggal. Popup memakai cache kalender dan data akademik Dashboard yang tersedia.
+- Panel pengaturan tahun ajaran, semester, dan libur mingguan tertutup secara bawaan dengan ringkasan yang tetap terlihat. Form yang dibuka mempertahankan aturan simpan Admin. Admin dan Kepala Madrasah mengelola entri kalender pada bagian terpisah.
 - GAS memakai aturan kalender untuk pengingat mengajar dan absensi saja. Deteksi versi perubahan memakai pengaturan libur mingguan dan revisi kalender. Alur simpan Absensi Harian tetap mengikuti modul absensi.
 
 ## Dependensi
