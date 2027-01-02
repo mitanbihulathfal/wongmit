@@ -34,6 +34,11 @@ Baseline frontend produksi Sprint 3.5 dengan hotfix `05115eb`. WONG MIT berjalan
 - Panel pengaturan tahun ajaran, semester, dan libur mingguan tertutup secara bawaan dengan ringkasan yang tetap terlihat. Form yang dibuka mempertahankan aturan simpan Admin. Admin dan Kepala Madrasah mengelola entri kalender pada bagian terpisah.
 - GAS memakai aturan kalender untuk pengingat mengajar dan absensi saja. Deteksi versi perubahan memakai pengaturan libur mingguan dan revisi kalender. Alur simpan Absensi Harian tetap mengikuti modul absensi.
 
+## Validasi jadwal Absensi Harian
+
+- Pemilihan sesi baru mengikuti hari WIB, kelas, dan penugasan guru. Satu pengampu dapat memiliki beberapa mapel dalam satu sesi. ID tetap berbentuk `tanggal__kelas__subjectId` dengan `multi-` diikuti ID mapel terurut untuk sesi gabungan.
+- Absensi Tersimpan membuka sesi historis secara eksplisit, termasuk Harian/Reguler. Revisi mempertahankan pengampu, mapel, dan waktu pembuatan, serta memperbarui identitas akun pencatat. Pemeriksaan jadwal frontend dijalankan sebelum simpan baru, dengan transaksi untuk memeriksa perubahan atau benturan pada ID sesi.
+
 ## Dependensi
 
 - Browser memakai Firebase JS SDK 11.10.0, Tailwind CSS CDN, Plus Jakarta Sans, SheetJS 0.20.3, ExcelJS 4.4.0, jsPDF 2.5.2, dan AutoTable 3.8.4. DOCX 9.5.1 dan PDF.js 4.10.38 dimuat saat diperlukan.

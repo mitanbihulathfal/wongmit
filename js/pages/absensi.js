@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
   where,
   writeBatch
@@ -20,6 +21,12 @@ const STATUS_OPTIONS = [
   { code: "A", label: "Alpa", value: "Alpa" }
 ];
 const DAYS = ["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const HEAD_ROLES = ["kepsek", "kepalasekolah"];
+
+function isHeadmaster(profile) {
+  return [profile.role, ...(profile.accountRoles || profile.roles || [])].some(role =>
+    HEAD_ROLES.includes(String(role || "").toLowerCase().replace(/[ _-]+/g, "")));
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -42,6 +49,13 @@ function attendanceId(date, classId, subjectId) {
   return `${date}__${classId}__${subjectId}`;
 }
 
+function activeAssignments(snapshot) {
+  return snapshot.docs.map(row => {
+    const { teacherId, classId, subjectId, days, status } = row.data();
+    return { teacherId, classId, subjectId, days: Array.isArray(days) ? days : [], status: status || "Aktif" };
+  }).filter(item => item.status === "Aktif" && item.teacherId && item.classId && item.subjectId && item.subjectId !== "harian");
+}
+
 function normalizeStudent(docSnapshot) {
   const data = docSnapshot.data();
   return {
@@ -56,7 +70,7 @@ function normalizeStudent(docSnapshot) {
 
 export function renderAbsensi(profile) {
   const isAdmin = profile.role === "admin";
-  const canUseSubstituteMode = ["guru", "guru mapel", "wali kelas", "kepala sekolah", "guru ekskul", "guruekskul"].includes(profile.role?.toLowerCase());
+  const canUseSubstituteMode = !isHeadmaster(profile) && ["guru", "guru mapel", "wali kelas", "guru ekskul", "guruekskul"].includes(profile.role?.toLowerCase());
   return `
     <section class="attendance-page" aria-labelledby="absensiTitle">
       <div class="attendance-header">
@@ -65,10 +79,12 @@ export function renderAbsensi(profile) {
       </div>
 
       <div class="attendance-controls">
-        <label class="master-field"><span>Kelas</span><select id="attendanceClass"><option value="">Pilih Kelas</option></select></label>
+        <label class="master-field"><span>Kelas</span><select id="attendanceClass" disabled><option value="">Pilih Kelas</option></select></label>
         ${canUseSubstituteMode ? '<label class="attendance-substitute-toggle"><input id="attendanceSubstituteMode" type="checkbox"><span>Mode Guru Pengganti</span></label>' : ""}
         <label class="master-field"><span>Tanggal</span><input id="attendanceDate" type="date"></label>
         <label class="master-field"><span>Hari</span><input id="attendanceDay" type="text" readonly></label>
+        <label class="master-field" id="attendanceTeacherField" hidden><span>Guru Pengampu</span><select id="attendanceTeacher"></select></label>
+        <label class="master-field" id="attendanceHistoryField" hidden><span>Absensi Tersimpan</span><select id="attendanceHistory"></select></label>
         <div class="master-field"><span>Mapel Otomatis</span><strong id="attendanceSubjectLabel" class="attendance-subject-label">Ditentukan dari jadwal</strong></div>
         <label class="master-search"><span class="sr-only">Cari siswa</span><input id="attendanceSearch" type="search" placeholder="Cari nama atau NISN..." autocomplete="off"></label>
       </div>
@@ -91,7 +107,10 @@ export function renderAbsensi(profile) {
 
 export function initAbsensi(profile) {
   const isAdmin = profile.role === "admin";
+  const isHead = isHeadmaster(profile);
   const classInput = document.querySelector("#attendanceClass");
+  const teacherInput = document.querySelector("#attendanceTeacher");
+  const historyInput = document.querySelector("#attendanceHistory");
   const substituteModeInput = document.querySelector("#attendanceSubstituteMode");
   const dateInput = document.querySelector("#attendanceDate");
   const dayInput = document.querySelector("#attendanceDay");
@@ -105,7 +124,6 @@ export function initAbsensi(profile) {
   const presentAllButton = document.querySelector("#attendancePresentAllButton");
   const saveButton = document.querySelector("#attendanceSaveButton");
   const accessLabel = document.querySelector("#attendanceAccessLabel");
-  let classes = [];
   let allActiveClasses = [];
   let assignments = [];
   let subjects = [];
@@ -117,8 +135,14 @@ export function initAbsensi(profile) {
   let academicYear = "";
   let currentSubjectId = "";
   let currentSubjectIds = [];
+  let currentTeacherId = "";
+  let selectionReady = false;
+  let activeSelection = 0;
+  let writing = false;
+  let daySessions = [];
+  let masterReady = false;
+  let dayReady = false;
   const context = new URLSearchParams(location.hash.split("?")[1]);
-  let linkedSubject = context.get("mapel") || "";
   let editMode = false;
 
   function isIdentifier(value, session = null) {
@@ -145,27 +169,56 @@ export function initAbsensi(profile) {
     const savedName = String(session.submittedByName || "").trim();
     if (savedName && !isIdentifier(savedName, session)) return savedName;
     const submittedByUid = session.submittedByUid || (isIdentifier(savedName, session) ? savedName : "");
-    const teacher = teachers.find((item) =>
-      (submittedByUid && (item.uid === submittedByUid || item.id === submittedByUid))
-      || (session.teacherId && (item.id === session.teacherId || item.uid === session.teacherId))
-    );
+    if (submittedByUid === profile.uid) return currentSubmitterName();
+    const teacher = teachers.find(item => submittedByUid
+      ? item.uid === submittedByUid || item.id === submittedByUid
+      : item.id === session.teacherId || item.uid === session.teacherId);
     if (teacher?.name) return teacher.name;
-    if ((session.submittedByUid && session.submittedByUid === profile.uid)
-      || (session.teacherId && session.teacherId === profile.teacherId)) return currentSubmitterName();
+    if (!submittedByUid && session.teacherId === profile.teacherId) return currentSubmitterName();
     return "Nama guru tidak tersedia";
   }
 
   function isSubstituteMode() {
-    return Boolean(substituteModeInput?.checked);
+    return !isAdmin && !isHead && Boolean(substituteModeInput?.checked);
+  }
+
+  function canAssist() {
+    return isAdmin || isHead || isSubstituteMode();
+  }
+
+  function scheduledAssignments(date, classId = "", source = assignments) {
+    return source.filter(item => item.days.includes(dayForDate(date)) &&
+      (!classId || item.classId === classId) && (canAssist() || item.teacherId === profile.teacherId));
+  }
+
+  function teacherName(id) {
+    return teachers.find(teacher => teacher.id === id)?.name || id || "Guru tidak tercatat";
+  }
+
+  function subjectName(id) {
+    return subjects.find(subject => subject.id === id)?.name || id;
+  }
+
+  function sessionSubjects(session) {
+    if (session.subjectIds?.length) return session.subjectIds;
+    if (session.subjectId === "harian") return [];
+    return session.subjectId?.startsWith("multi-") ? [] : [session.subjectId];
+  }
+
+  function noScheduleMessage() {
+    if (scheduledAssignments(dateInput.value).length || canAssist()) return "Tidak ada jadwal mengajar pada tanggal ini.";
+    return dateInput.value === jakartaDate()
+      ? "Anda tidak dijadwalkan mengajar hari ini."
+      : "Anda tidak dijadwalkan mengajar pada hari yang dipilih.";
   }
 
   function renderClassOptions(selectedId = classInput.value) {
-    classes = isAdmin || isSubstituteMode()
-      ? allActiveClasses
-      : allActiveClasses.filter((item) => item.assignedToCurrentTeacher || item.homeroomTeacherId === profile.teacherId);
+    const ids = new Set(scheduledAssignments(dateInput.value).map(item => item.classId));
+    const classes = allActiveClasses.filter(item => ids.has(item.id));
     classInput.innerHTML = '<option value="">Pilih Kelas</option>' + classes.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("");
     classInput.value = classes.some((item) => item.id === selectedId) ? selectedId : "";
-    accessLabel.textContent = isAdmin || isSubstituteMode() ? "Akses: semua kelas aktif" : "Akses: kelas penugasan/wali kelas";
+    classInput.disabled = !classes.length;
+    accessLabel.textContent = canAssist() ? "Akses: jadwal kelas" : "Akses: kelas sesuai jadwal Anda";
   }
 
   function setStatus(message, isError = false) {
@@ -174,6 +227,7 @@ export function initAbsensi(profile) {
   }
 
   function setControlsDisabled(disabled) {
+    disabled = disabled || !selectionReady || writing;
     listElement.querySelectorAll("button[data-attendance-status]").forEach((button) => { button.disabled = disabled; });
     listElement.querySelectorAll("textarea[data-attendance-note]").forEach((input) => { input.disabled = disabled; });
     presentAllButton.disabled = disabled || !students.length;
@@ -211,43 +265,51 @@ export function initAbsensi(profile) {
     setControlsDisabled(existingSession && !editMode);
   }
 
-  function resolveAttendanceSubject() {
-    const classId = classInput.value;
-    const day = dayInput.value;
-    if (!classId || !day) {
-      currentSubjectId = "";
-      currentSubjectIds = [];
-      subjectLabelElement.textContent = "Pilih kelas dan tanggal";
-      return;
-    }
-    const matching = assignments.filter((item) =>
-      item.classId === classId
-      && item.days.includes(day)
-      && (isAdmin || isSubstituteMode() || item.teacherId === profile.teacherId)
-    );
-    const assignedSubjects = [...new Set(matching.map((item) => item.subjectId))].sort();
-    if (linkedSubject && !assignedSubjects.includes(linkedSubject)) {
-      currentSubjectId = "";
-      currentSubjectIds = [];
-      subjectLabelElement.textContent = "Mapel pada tautan sudah tidak tersedia untuk pilihan ini";
-      return;
-    }
-    const subjectIds = linkedSubject ? [linkedSubject] : assignedSubjects;
-    currentSubjectIds = subjectIds;
-    if (!subjectIds.length) {
-      currentSubjectId = "harian";
-      subjectLabelElement.textContent = "Harian / Reguler";
-      return;
-    }
-    if (subjectIds.length === 1) {
-      currentSubjectId = subjectIds[0];
-      subjectLabelElement.textContent = subjects.find((item) => item.id === currentSubjectId)?.name || currentSubjectId;
-      return;
-    }
-    currentSubjectId = `multi-${subjectIds.join("-")}`;
-    subjectLabelElement.textContent = subjectIds
-      .map((subjectId) => subjects.find((item) => item.id === subjectId)?.name || subjectId)
-      .join(" + ");
+  function scheduledSession(date, classId, teacherId, source = assignments) {
+    const subjectIds = [...new Set(scheduledAssignments(date, classId, source)
+      .filter(item => item.teacherId === teacherId).map(item => item.subjectId))].sort();
+    return { subjectIds, subjectId: subjectIds.length > 1 ? `multi-${subjectIds.join("-")}` : subjectIds[0] || "" };
+  }
+
+  function renderTeacherOptions(selectedId = "", linkedSubject = "") {
+    const matching = classInput.value ? scheduledAssignments(dateInput.value, classInput.value) : [];
+    const ids = [...new Set(matching.map(item => item.teacherId))];
+    const linkedTeachers = [...new Set(matching.filter(item => item.subjectId === linkedSubject).map(item => item.teacherId))];
+    teacherInput.innerHTML = '<option value="">Pilih Guru Pengampu</option>' +
+      ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(teacherName(id))}</option>`).join("");
+    teacherInput.value = ids.includes(selectedId) ? selectedId : ids.length === 1 ? ids[0] :
+      linkedTeachers.length === 1 ? linkedTeachers[0] : "";
+    teacherInput.closest("label").hidden = ids.length < 2;
+  }
+
+  async function fetchDaySessions(date) {
+    if (!date) return [];
+    const snapshot = await getDocs(query(collection(db, "attendance"), where("date", "==", date)));
+    return snapshot.docs.map(row => ({ ...row.data(), id: row.id })).filter(session =>
+      session.id === attendanceId(date, session.classId, session.subjectId));
+  }
+
+  function canReviseSession(session) {
+    const classInfo = allActiveClasses.find(item => item.id === session.classId);
+    if (canAssist()) return true;
+    return Boolean(profile.teacherId) && (session.teacherId === profile.teacherId ||
+      (session.subjectId === "harian" && !session.teacherId && (
+        classInfo?.homeroomTeacherId === profile.teacherId ||
+        assignments.some(item => item.classId === session.classId && item.teacherId === profile.teacherId)
+      )));
+  }
+
+  function renderHistoryOptions() {
+    const previous = historyInput.value;
+    const sessions = daySessions.filter(canReviseSession);
+    historyInput.innerHTML = '<option value="">Pilih sesi tersimpan</option>' + sessions.map(session => {
+      const className = allActiveClasses.find(item => item.id === session.classId)?.name || session.classId;
+      const name = session.subjectId === "harian" ? "Harian / Reguler" :
+        sessionSubjects(session).map(subjectName).join(" + ") || session.subjectId;
+      return `<option value="${escapeHtml(session.id)}">${escapeHtml(className + " · " + name + " · " + teacherName(session.teacherId))}</option>`;
+    }).join("");
+    if (sessions.some(session => session.id === previous)) historyInput.value = previous;
+    historyInput.closest("label").hidden = !sessions.length;
   }
 
   async function loadMasterData() {
@@ -262,16 +324,7 @@ export function initAbsensi(profile) {
         profile.uid ? getDoc(doc(db, "users", profile.uid)) : Promise.resolve(null)
       ]);
       allActiveClasses = classSnapshot.docs.map((snapshot) => ({ id: snapshot.id, name: snapshot.data().name || snapshot.id, status: snapshot.data().status || "Aktif", homeroomTeacherId: snapshot.data().homeroomTeacherId || "" })).filter((item) => item.status === "Aktif");
-      assignments = assignmentSnapshot.docs.map((snapshot) => {
-        const data = snapshot.data();
-        return {
-          teacherId: data.teacherId || "",
-          classId: data.classId || "",
-          subjectId: data.subjectId || "",
-          days: Array.isArray(data.days) ? data.days : [],
-          status: data.status || "Aktif"
-        };
-      }).filter((item) => item.status === "Aktif");
+      assignments = activeAssignments(assignmentSnapshot);
       subjects = subjectSnapshot.docs.map((snapshot) => ({ id: snapshot.id, name: snapshot.data().name || snapshot.id, status: snapshot.data().status || "Aktif" })).filter((item) => item.status === "Aktif");
       teachers = teacherSnapshot.docs.map((snapshot) => ({
         id: snapshot.id,
@@ -284,97 +337,149 @@ export function initAbsensi(profile) {
       academicYear = academicSnapshot.exists() && typeof academicSnapshot.data().academicYear === "string"
         ? academicSnapshot.data().academicYear
         : "";
-      const assignedClassIds = new Set(assignments.filter((item) => item.teacherId === profile.teacherId).map((item) => item.classId));
-      allActiveClasses = allActiveClasses.map((item) => ({ ...item, assignedToCurrentTeacher: assignedClassIds.has(item.id) }));
-      renderClassOptions(context.get("kelas") || "");
-      setStatus("");
-      if (classInput.value) await loadStudents();
+      masterReady = true;
+      await refreshDate(context.get("kelas") || "", context.get("mapel") || "");
     } catch (error) {
       setStatus("Data absensi gagal dimuat. Periksa koneksi dan akses Firestore.", true);
       console.error(error);
     }
   }
 
-  async function loadStudents() {
-    const classId = classInput.value;
-    if (!classId) {
-      students = [];
-      records = new Map();
-      existingSession = null;
-      renderStudents();
-      return;
-    }
-    setStatus("Memuat siswa...");
-    try {
-      const snapshot = await getDocs(query(collection(db, "students"), where("classId", "==", classId)));
-      students = snapshot.docs.map(normalizeStudent)
-        .filter((item) => item.status === "Aktif" && (!academicYear || !item.academicYear || item.academicYear === academicYear))
-        .sort((a, b) => a.name.localeCompare(b.name, "id"));
-      await loadExistingAttendance();
-      setStatus("");
-    } catch (error) {
-      setStatus("Siswa gagal dimuat. Periksa koneksi dan akses Firestore.", true);
-      console.error(error);
-    }
-  }
-
-  async function loadExistingAttendance() {
-    const date = dateInput.value;
-    const classId = classInput.value;
-    resolveAttendanceSubject();
-    const subjectId = currentSubjectId;
-    records = new Map();
+  function resetSelection() {
+    selectionReady = false;
     existingSession = null;
+    students = [];
+    records = new Map();
     editMode = false;
     revisionButton.hidden = true;
     if (deleteButton) deleteButton.hidden = true;
     saveButton.textContent = "Simpan Absensi";
-    if (!date || !classId || !subjectId) {
-      renderStudents();
-      metaText.textContent = "Pilih kelas dan tanggal.";
-      return;
-    }
-    const id = attendanceId(date, classId, subjectId);
+    setControlsDisabled(true);
+    listElement.textContent = "";
+  }
+
+  async function refreshDate(classId = classInput.value, linkedSubject = "", selectedTeacher = "", historyId = "") {
+    const request = ++activeSelection;
+    dayReady = false;
+    resetSelection();
+    historyInput.value = "";
+    daySessions = [];
+    renderHistoryOptions();
+    renderClassOptions(classId);
+    renderTeacherOptions(selectedTeacher, linkedSubject);
+    teacherInput.disabled = true;
+    classInput.disabled = true;
+    setStatus("Memuat jadwal dan absensi tersimpan…");
     try {
-      const sessionSnapshot = await getDoc(doc(db, "attendance", id));
-      if (sessionSnapshot.exists()) {
-        existingSession = sessionSnapshot.data();
-        const recordSnapshot = await getDocs(collection(db, "attendance", id, "records"));
-        recordSnapshot.forEach((snapshot) => {
-          const data = snapshot.data();
-          records.set(snapshot.id, { status: data.status || "", note: data.note || "" });
-        });
-        revisionButton.hidden = false;
-        if (deleteButton) deleteButton.hidden = false;
-        saveButton.textContent = "Revisi Absensi";
-        const submittedBy = sessionSubmitterName(existingSession);
-        const substituteLabel = existingSession.isSubstitute ? " (Guru Pengganti)" : "";
-        const savedAt = existingSession.updatedAt?.toDate?.().toLocaleString("id-ID", { timeZone: JAKARTA }) || "waktu tidak tersedia";
-        metaText.textContent = `Sudah diabsen oleh: ${submittedBy}${substituteLabel} • ${savedAt}`;
-      } else {
-        metaText.textContent = "Absensi baru.";
-      }
-      renderStudents();
+      const sessions = await fetchDaySessions(dateInput.value);
+      if (request !== activeSelection || !classInput.isConnected) return;
+      daySessions = sessions;
+      renderHistoryOptions();
+      if (historyId) historyInput.value = historyId;
+      renderClassOptions(classId);
+      teacherInput.disabled = false;
+      dayReady = true;
+      await loadSelection();
     } catch (error) {
-      setStatus("Absensi tersimpan gagal dimuat. Periksa akses Firestore.", true);
+      if (request === activeSelection) setStatus("Absensi tersimpan gagal dimuat. Periksa akses Firestore.", true);
       console.error(error);
     }
   }
 
+  function conflictsWithSelection(sessions, classId, teacherId, subjectId, subjectIds) {
+    return sessions.find(session => session.classId === classId && (
+      (session.subjectId === subjectId && session.teacherId !== teacherId) ||
+      (session.subjectId !== subjectId && session.subjectId !== "harian" &&
+        ((session.teacherId === teacherId && !sessionSubjects(session).length) ||
+          sessionSubjects(session).some(id => subjectIds.includes(id))))
+    ));
+  }
+
+  async function loadSelection() {
+    if (!dayReady) return;
+    const request = ++activeSelection;
+    resetSelection();
+    setStatus("");
+    const date = dateInput.value;
+    const history = daySessions.find(session => session.id === historyInput.value && canReviseSession(session));
+    const classId = history?.classId || classInput.value;
+    currentTeacherId = history ? history.teacherId || "" : teacherInput.value;
+    const scheduled = scheduledSession(date, classId, currentTeacherId);
+    currentSubjectId = history?.subjectId || scheduled.subjectId;
+    currentSubjectIds = history ? sessionSubjects(history) : scheduled.subjectIds;
+    if (!date || !classId || !currentSubjectId) {
+      const message = classInput.disabled ? noScheduleMessage() :
+        classId ? "Pilih guru pengampu untuk melihat mapel." : "Pilih kelas yang terjadwal.";
+      subjectLabelElement.textContent = "—";
+      metaText.textContent = message;
+      return;
+    }
+    const subjectText = currentSubjectId === "harian" ? "Harian / Reguler" :
+      currentSubjectIds.map(subjectName).join(" + ") || currentSubjectId;
+    const className = allActiveClasses.find(item => item.id === classId)?.name || classId;
+    subjectLabelElement.textContent = history ? className + " · " + subjectText : subjectText;
+    const conflict = !history && conflictsWithSelection(daySessions, classId, currentTeacherId, currentSubjectId, currentSubjectIds);
+    if (conflict) {
+      metaText.textContent = "Sesi tersimpan bertabrakan dengan pilihan jadwal ini.";
+      setStatus("Konflik identitas sesi " + conflict.id + ". Tinjau pilihan Absensi Tersimpan sesuai hak akses.", true);
+      return;
+    }
+    const id = attendanceId(date, classId, currentSubjectId);
+    const saved = history || daySessions.find(session => session.id === id);
+    metaText.textContent = "Memuat siswa…";
+    try {
+      const [snapshot, recordSnapshot] = await Promise.all([
+        getDocs(query(collection(db, "students"), where("classId", "==", classId))),
+        saved ? getDocs(collection(db, "attendance", id, "records")) : null
+      ]);
+      if (request !== activeSelection || !classInput.isConnected) return;
+      existingSession = saved || null;
+      const savedYear = saved?.academicYear || academicYear;
+      recordSnapshot?.forEach(row => {
+        const data = row.data();
+        records.set(row.id, { status: data.status || "", note: data.note || "" });
+      });
+      students = snapshot.docs.map(normalizeStudent)
+        .filter(item => records.size ? records.has(item.id) :
+          item.status === "Aktif" && (!savedYear || !item.academicYear || item.academicYear === savedYear))
+        .sort((a, b) => a.name.localeCompare(b.name, "id"));
+      // Keep historical records even if a student has moved or is absent from today's roster.
+      if (saved) {
+        const listed = new Set(students.map(item => item.id));
+        for (const id of records.keys()) {
+          if (!listed.has(id)) students.push({ id, name: "Siswa pada catatan tersimpan", nisn: "" });
+        }
+        revisionButton.hidden = false;
+        if (deleteButton) deleteButton.hidden = false;
+        saveButton.textContent = "Revisi Absensi";
+        const submittedBy = sessionSubmitterName(saved);
+        const substituteLabel = saved.isSubstitute ? " (Guru Pengganti)" : "";
+        const savedAt = saved.updatedAt?.toDate?.().toLocaleString("id-ID", { timeZone: JAKARTA }) || "waktu tidak tersedia";
+        metaText.textContent = `Sudah diabsen oleh: ${submittedBy}${substituteLabel} • ${savedAt}`;
+      } else {
+        metaText.textContent = "Absensi baru · " + teacherName(currentTeacherId);
+      }
+      selectionReady = true;
+      renderStudents();
+    } catch (error) {
+      if (request === activeSelection) setStatus("Absensi gagal dimuat. Periksa akses Firestore.", true);
+      console.error(error);
+    }
+  }
   function setRecordStatus(studentId, status) {
-    if (existingSession && !editMode) return;
+    if (!selectionReady || writing || (existingSession && !editMode)) return;
     records.set(studentId, { status, note: records.get(studentId)?.note || "" });
     renderStudents();
   }
 
   function updateRecordNote(studentId, note) {
-    if (existingSession && !editMode) return;
+    if (!selectionReady || writing || (existingSession && !editMode)) return;
     records.set(studentId, { status: records.get(studentId)?.status || "", note });
   }
 
   async function deleteAttendance() {
     const date = dateInput.value;
-    const classId = classInput.value;
+    const classId = existingSession?.classId || classInput.value;
     const subjectId = currentSubjectId;
     if (!isAdmin || !existingSession || !date || !classId || !subjectId) return;
     if (!window.confirm("Hapus sesi absensi ini beserta seluruh data siswa? Tindakan ini tidak dapat dibatalkan.")) return;
@@ -397,7 +502,7 @@ export function initAbsensi(profile) {
       editMode = false;
       records = new Map();
       deleteButton.hidden = true;
-      await loadExistingAttendance();
+      await refreshDate(classId);
       setStatus("Sesi absensi berhasil dihapus.");
     } catch (error) {
       setStatus("Sesi absensi gagal dihapus. Periksa koneksi dan akses Firestore.", true);
@@ -409,100 +514,140 @@ export function initAbsensi(profile) {
   }
 
   async function saveAttendance() {
+    if (!selectionReady || writing || !students.length || (existingSession && !editMode)) return;
     const date = dateInput.value;
-    const classId = classInput.value;
+    const saved = existingSession;
+    const classId = saved?.classId || classInput.value;
     const subjectId = currentSubjectId;
-    if (!date || !classId || !subjectId) {
-      setStatus("Pilih kelas dan tanggal.", true);
+    const teacherId = currentTeacherId;
+    const subjectIds = currentSubjectIds;
+    const scheduled = scheduledSession(date, classId, teacherId);
+    if (saved ? !canReviseSession(saved) : !classId || !teacherId || !scheduled.subjectId || scheduled.subjectId !== subjectId ||
+        JSON.stringify(scheduled.subjectIds) !== JSON.stringify(subjectIds)) {
+      setStatus("Tidak ada jadwal mengajar pada tanggal ini untuk pilihan absensi tersebut.", true);
       return;
     }
-    const incomplete = students.filter((student) => !records.get(student.id)?.status);
-    if (incomplete.length) {
-      setStatus(`${incomplete.length} siswa belum memiliki status kehadiran.`, true);
-      listElement.querySelector(`[data-student-id="${incomplete[0].id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const incomplete = students.find(student => !records.get(student.id)?.status);
+    if (incomplete) {
+      setStatus("Lengkapi status kehadiran semua siswa.", true);
+      listElement.querySelector(`[data-student-id="${CSS.escape(incomplete.id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
-    saveButton.disabled = true;
+    writing = true;
+    setControlsDisabled(true);
+    for (const input of [dateInput, classInput, teacherInput, historyInput, substituteModeInput]) {
+      if (input) input.disabled = true;
+    }
+    if (deleteButton) deleteButton.disabled = true;
     saveButton.textContent = "Menyimpan...";
+    let refresh = false;
     try {
       const id = attendanceId(date, classId, subjectId);
-      const wasExisting = Boolean(existingSession);
-      const submittedByName = currentSubmitterName();
-      const selectedAssignment = assignments.find((item) => item.classId === classId && item.days.includes(dayForDate(date)) && item.subjectId === subjectId && (isAdmin || isSubstituteMode() || item.teacherId === profile.teacherId));
       const sessionRef = doc(db, "attendance", id);
+      if (!saved) {
+        const [fresh, sessions] = await Promise.all([
+          getDocs(query(collection(db, "teachingAssignments"), where("classId", "==", classId))),
+          fetchDaySessions(date)
+        ]);
+        const current = scheduledSession(date, classId, teacherId, activeAssignments(fresh));
+        if (JSON.stringify(current.subjectIds) !== JSON.stringify(subjectIds)) {
+          throw new Error("Jadwal mengajar berubah. Muat ulang halaman Absensi sebelum menyimpan.");
+        }
+        if (conflictsWithSelection(sessions, classId, teacherId, subjectId, subjectIds)) {
+          throw new Error("Konflik identitas sesi tersimpan. Muat kembali tanggal untuk meninjau sesi sebelum menyimpan.");
+        }
+      }
       const sessionPayload = {
-        date,
-        classId,
-        subjectId,
-        subjectIds: currentSubjectIds,
-        teacherId: selectedAssignment?.teacherId || profile.teacherId || "",
-        academicYear,
-        createdBy: existingSession?.createdBy || profile.uid || "",
+        date, classId, subjectId,
         updatedBy: profile.uid || "",
         submittedByUid: profile.uid || "",
-        submittedByName,
-        isSubstitute: isSubstituteMode(),
-        createdAt: existingSession?.createdAt || serverTimestamp(),
+        submittedByName: currentSubmitterName(),
         updatedAt: serverTimestamp()
       };
-      const existingRecordSnapshot = await getDocs(collection(db, "attendance", id, "records"));
-      const currentIds = new Set(students.map((student) => student.id));
-      const obsolete = existingRecordSnapshot.docs.filter((snapshot) => !currentIds.has(snapshot.id));
-      const writes = students.map((student) => {
+      if (!saved) Object.assign(sessionPayload, {
+        subjectIds, teacherId, academicYear, createdBy: profile.uid || "",
+        isSubstitute: isSubstituteMode(), createdAt: serverTimestamp()
+      });
+      const writes = students.map(student => {
         const record = records.get(student.id);
-        return (batch) => batch.set(doc(db, "attendance", id, "records", student.id), {
-          studentId: student.id,
-          status: record.status,
-          note: record.note || "",
-          updatedAt: serverTimestamp()
+        return transaction => transaction.set(doc(db, "attendance", id, "records", student.id), {
+          studentId: student.id, status: record.status, note: record.note || "", updatedAt: serverTimestamp()
         });
       });
-      obsolete.forEach((snapshot) => writes.push((batch) => batch.delete(snapshot.ref)));
-
-      for (let offset = 0; offset < writes.length; offset += 450) {
-        const batch = writeBatch(db);
-        writes.slice(offset, offset + 450).forEach((write) => write(batch));
-        if (offset + 450 >= writes.length) {
-          batch.set(sessionRef, sessionPayload, { merge: true });
-          queueNotification(batch, profile.uid, "attendance", id);
-          writeAccountActivity(batch, profile.uid, "attendance-saved");
-        }
-        await batch.commit();
+      if (!saved) {
+        const existingRecords = await getDocs(collection(db, "attendance", id, "records"));
+        if (existingRecords.docs.length) throw new Error("Catatan siswa sudah ada pada ID sesi ini. Sesi perlu ditinjau.");
       }
-
-      await loadExistingAttendance();
-      setStatus(wasExisting ? "Absensi berhasil direvisi." : "Absensi berhasil disimpan.");
+      let expected = saved;
+      for (let offset = 0; offset < writes.length; offset += 450) {
+        const first = offset === 0;
+        const last = offset + 450 >= writes.length;
+        await runTransaction(db, async transaction => {
+          const current = (await transaction.get(sessionRef)).data();
+          const changed = Boolean(current) !== Boolean(expected) || (current && (
+            current.teacherId !== expected.teacherId ||
+            current.date !== expected.date || current.classId !== expected.classId || current.subjectId !== expected.subjectId ||
+            JSON.stringify(current.subjectIds) !== JSON.stringify(expected.subjectIds) ||
+            current.updatedAt?.valueOf() !== expected.updatedAt?.valueOf() ||
+            current.createdAt?.valueOf() !== expected.createdAt?.valueOf()
+          ));
+          if (changed) throw new Error("Sesi absensi berubah atau sudah dibuat. Muat kembali tanggal sebelum menyimpan.");
+          writes.slice(offset, offset + 450).forEach(write => write(transaction));
+          if ((!saved && first) || last) {
+            const { createdAt, ...update } = sessionPayload;
+            transaction.set(sessionRef, !saved && first ? { ...update, createdAt } : update, { merge: true });
+          }
+          if (last) {
+            queueNotification(transaction, profile.uid, "attendance", id);
+            writeAccountActivity(transaction, profile.uid, "attendance-saved");
+          }
+        });
+        if (!saved && first && !last) expected = (await getDoc(sessionRef)).data();
+      }
+      refresh = true;
     } catch (error) {
-      setStatus("Absensi gagal disimpan. Periksa koneksi dan akses Firestore.", true);
+      setStatus(error.code ? "Absensi gagal disimpan. Periksa koneksi dan akses Firestore." : error.message, true);
       console.error(error);
     } finally {
-      saveButton.disabled = false;
-      saveButton.textContent = existingSession ? "Revisi Absensi" : "Simpan Absensi";
+      writing = false;
+      for (const input of [dateInput, teacherInput, historyInput, substituteModeInput, deleteButton]) {
+        if (input) input.disabled = false;
+      }
+      classInput.disabled = classInput.options.length <= 1;
+      setControlsDisabled(Boolean(existingSession) && !editMode);
+      saveButton.textContent = existingSession ? "Simpan Revisi" : "Simpan Absensi";
+    }
+    if (refresh) {
+      await refreshDate(classInput.value, "", teacherId, saved?.id || "");
+      if (existingSession) setStatus(saved ? "Absensi berhasil direvisi." : "Absensi berhasil disimpan.");
+      else {
+        selectionReady = false;
+        setControlsDisabled(true);
+        setStatus("Absensi tersimpan. Ubah pilihan tanggal untuk memuat ulang sesi.");
+      }
     }
   }
-
   const linkedDate = context.get("tanggal") || "";
   const parsedDate = new Date(linkedDate + "T12:00:00+07:00");
   dateInput.value = Number.isFinite(+parsedDate) && jakartaDate(parsedDate) === linkedDate ? linkedDate : jakartaDate();
   dayInput.value = dayForDate(dateInput.value);
   dateInput.addEventListener("change", () => {
-    linkedSubject = "";
     dayInput.value = dayForDate(dateInput.value);
-    resolveAttendanceSubject();
-    loadExistingAttendance();
+    if (masterReady) refreshDate();
   });
   classInput.addEventListener("change", () => {
-    linkedSubject = "";
-    resolveAttendanceSubject();
-    loadStudents();
+    historyInput.value = "";
+    renderTeacherOptions(teacherInput.value);
+    loadSelection();
   });
+  teacherInput.addEventListener("change", () => {
+    historyInput.value = "";
+    loadSelection();
+  });
+  historyInput.addEventListener("change", loadSelection);
   substituteModeInput?.addEventListener("change", () => {
-    linkedSubject = "";
-    const selectedClass = classInput.value;
-    renderClassOptions(selectedClass);
-    resolveAttendanceSubject();
-    loadStudents();
+    if (masterReady) refreshDate();
   });
   searchInput.addEventListener("input", renderStudents);
   listElement.addEventListener("click", (event) => {
@@ -514,6 +659,7 @@ export function initAbsensi(profile) {
     if (input) updateRecordNote(input.dataset.attendanceNote, input.value);
   });
   presentAllButton.addEventListener("click", () => {
+    if (!selectionReady || writing || (existingSession && !editMode)) return;
     students.forEach((student) => records.set(student.id, { status: "Hadir", note: records.get(student.id)?.note || "" }));
     renderStudents();
   });

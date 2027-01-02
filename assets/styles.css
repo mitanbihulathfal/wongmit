@@ -748,6 +748,7 @@ html[data-theme="dark"] .back-to-top.is-visible:hover, html[data-theme="dark"] .
 .attendance-header { align-items: flex-start; display: flex; flex-direction: column; gap: 12px; }
 .attendance-controls { display: grid; gap: 14px; margin-top: 26px; }
 .attendance-controls .master-field, .attendance-controls .master-search { max-width: none; width: 100%; }
+.attendance-controls .master-field[hidden] { display: none; }
 .attendance-controls .master-field input[readonly] { background: #f3f6fa; }
 .attendance-subject-label { color: var(--navy); font-size: 12px; line-height: 1.5; }
 .attendance-meta { align-items: center; border-bottom: 1px solid #dce4ed; color: #65758a; display: flex; flex-wrap: wrap; font-size: 12px; gap: 12px; justify-content: space-between; margin-top: 18px; padding-bottom: 13px; }

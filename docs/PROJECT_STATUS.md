@@ -1,12 +1,17 @@
 # WONG MIT v2 - PROJECT STATUS
 
+## Hotfix Absensi Harian · Rilis frontend
+
+- Pengguna mengonfirmasi UAT lokal hotfix Absensi dan menyetujui rilis frontend. Pengujian sebelum rilis mencakup Chrome dengan data sintetis pada lebar 320 dan 1280 px serta 17 tes regresi terkait kalender dan pemberitahuan.
+- Filter mapel Rekap yang ada membandingkan `subjectId` secara langsung. Sesi gabungan dapat terlewat saat satu mapel dipilih karena ID sesi memakai awalan `multi-`. Filter guru mengikuti `teacherId` tersimpan. Perilaku Rekap dan identitas sesi lama dipertahankan.
+
 ## Sprint 3.5 · Selesai
 
 - Kalender tersedia melalui Pengaturan → Akademik dan kartu Dashboard. CRUD dan impor tersedia bagi Admin dan Kepala Madrasah. Akun aktif lainnya mempunyai akses baca.
 - Pengguna menyetujui rilis frontend dari `main` dan mengonfirmasi bahwa Firestore Rules diterbitkan, indeks collection group `accountFeed.date` aktif, dan `Notifications.gs` disimpan di GAS tanpa error sintaks. Trigger `runNotificationScheduler` dihentikan sementara.
 - Rilis awal `6cd1fdb` dan hotfix UI `05115eb` terbit dari `main`. Delapan aset rilis awal dan tiga aset hotfix dicocokkan dengan GitHub Pages. Hotfix membuka popup kalender baca-saja pada Dashboard dan meringkas form Akademik dalam panel lipat.
 - Verifikasi sebelum rilis mencakup 334 tes Node, 18 skenario Firestore Emulator, uji REST emulator, dan delapan kombinasi Chrome dengan data tiruan. Hotfix diuji terpisah di Chrome pada lebar 320 dan 1280 px dalam tema terang dan gelap menggunakan data sintetis. Tes backend tidak diulang untuk hotfix UI.
-- Pengguna mengonfirmasi UAT produksi Sprint 3.5 berhasil, termasuk hotfix `05115eb`. Rincian skenario UAT dan status pengaktifan kembali trigger belum dikonfirmasi. Sprint berikutnya adalah **Panduan Penyiapan dan Kesiapan Operasional WONG MIT**.
+- Pengguna mengonfirmasi UAT produksi Sprint 3.5 berhasil, termasuk hotfix `05115eb`, dan trigger `runNotificationScheduler` telah diaktifkan kembali setelah penghentian sementara saat rilis. Sprint berikutnya adalah **Panduan Penyiapan dan Kesiapan Operasional WONG MIT**.
 - Detail template dan CSV ada di [Skema Firestore](FIRESTORE_SCHEMA.md#kalender-akademik). Perilaku penjadwal, kuota, dan aktivasi ada di [Pemberitahuan](NOTIFICATIONS.md#kalender-akademik-sprint-35).
 
 ## Checkpoint aktif — Sprint 3.4 · Selesai
