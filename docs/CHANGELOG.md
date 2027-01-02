@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Hotfix Sprint 3.4 · Tautan Absensi
+
+- Pengingat absensi mencantumkan daftar mapel sebagai informasi dan menyediakan satu tautan **Buka Absensi** per kelas pada panel ringkas dan riwayat. Tautan membuka kelas dan tanggal, lalu Mapel Otomatis mengikuti penugasan guru seperti pada menu Absensi Harian.
+
 ## 2 Januari 2027 — Sprint 3.4 · Rilis frontend
 
 - Lonceng menampilkan maksimal sepuluh entri dengan filter, indikator belum dibaca, dan akses ke riwayat berhalaman.

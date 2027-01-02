@@ -50,14 +50,21 @@ function contextHref(page, params) {
 }
 
 function groupMarkup(entry, id) {
-  const attendance = entry.kind === "attendance";
   return '<ul class="notice-classes">' + (entry.classes || []).map(group => {
     const links = group.subjects.map(subject => {
       const params = { kelas: group.classId, mapel: subject.id };
-      if (attendance) params.tanggal = entry.date;
-      return `<a data-notice-read="${escapeHtml(id)}" href="${escapeHtml(contextHref(attendance ? "absensi" : "penilaian", params))}" aria-label="${attendance ? "Buka Absensi" : "Buka Perangkat Ajar"} Kelas ${escapeHtml(group.className)} ${escapeHtml(subject.name)}">${escapeHtml(subject.name)}</a>`;
+      return `<a data-notice-read="${escapeHtml(id)}" href="${escapeHtml(contextHref("penilaian", params))}" aria-label="Buka Perangkat Ajar Kelas ${escapeHtml(group.className)} ${escapeHtml(subject.name)}">${escapeHtml(subject.name)}</a>`;
     }).join("");
     return `<li><strong>Kelas ${escapeHtml(group.className)}</strong><div class="notice-links">${links}</div></li>`;
+  }).join("") + '</ul>';
+}
+
+function attendanceGroupsMarkup(entry, id) {
+  return '<ul class="notice-classes notice-classes--attendance">' + (entry.classes || []).map(group => {
+    const href = contextHref("absensi", { kelas: group.classId, tanggal: entry.date });
+    const subjects = group.subjects.map(subject => subject.name).join(", ");
+    return `<li><div><strong>Kelas ${escapeHtml(group.className)}</strong><p>${escapeHtml(subjects)}</p></div>
+      <a data-notice-read="${escapeHtml(id)}" href="${escapeHtml(href)}" aria-label="Buka Absensi Kelas ${escapeHtml(group.className)}">Buka Absensi</a></li>`;
   }).join("") + '</ul>';
 }
 
@@ -71,7 +78,7 @@ function noticeContent(entry, id) {
   if (entry.kind === "attendance") {
     const [title, message] = attendanceMessage(entry.tier);
     const date = dateFormat.format(new Date(entry.date + "T12:00:00+07:00"));
-    return { icon: entry.tier === 3 ? "!" : "◷", title, tone: entry.tier === 3 ? "urgent" : "reminder", detail: date + " · " + message, links: groupMarkup(entry, id) };
+    return { icon: entry.tier === 3 ? "!" : "◷", title, tone: entry.tier === 3 ? "urgent" : "reminder", detail: date + " · " + message, links: attendanceGroupsMarkup(entry, id) };
   }
   if (entry.kind === "review") {
     const revision = entry.revision ? "Revisi perangkat ajar" : "Pengajuan perangkat ajar";
