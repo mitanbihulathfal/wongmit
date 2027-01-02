@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Hotfix Sprint 3.5 · Tampilan Kalender Akademik
+
+- UAT produksi Sprint 3.5 berhasil menurut konfirmasi pengguna.
+- Kartu Dashboard memakai warna emas lembut dan membuka popup baca-saja untuk semua akun. Popup menampilkan pengaturan akademik serta kegiatan yang berlangsung dan mendatang.
+- Form Tahun Ajaran, Semester, dan Hari Libur Mingguan berada dalam panel yang tertutup secara bawaan. Ringkasannya tetap terlihat di atas daftar kalender.
+
 ## Sprint 3.5 · Kalender Akademik & Hari Libur · Rilis frontend
 
 - Pengaturan Akademik menampilkan kalender kepada akun aktif. Admin dan Kepala Madrasah dapat menambah, mengedit, menonaktifkan, serta menghapus kegiatan. Kalender dapat dicari dan difilter menurut tahun, jenis, dan status.

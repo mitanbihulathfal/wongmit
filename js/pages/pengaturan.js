@@ -139,15 +139,16 @@ export function renderPengaturan(profile) {
       <div id="settingsDetail" class="settings-detail" hidden>
         <div class="settings-detail-header"><button id="settingsBackButton" class="master-secondary-button" type="button">← Kembali</button><div><p class="page-eyebrow">PENGATURAN</p><h2 id="settingsDetailTitle" class="page-title"></h2></div></div>
         <section class="settings-panel" data-settings-panel="academic" hidden>
-          <article class="settings-card">
-            <div class="settings-card-header"><span aria-hidden="true">◷</span><div><h2>Akademik</h2><p>Tahun ajaran, semester, dan hari libur.</p></div></div>
+          <details class="settings-card academic-settings-details">
+            <summary class="settings-card-header"><span aria-hidden="true">◷</span><div><strong>Pengaturan Akademik</strong>
+              <p id="academicSettingsSummary">Tahun Ajaran · Semester · Hari Libur Mingguan</p></div></summary>
             <form id="academicSettingsForm" class="settings-form">
               <label class="master-field"><span>Tahun Ajaran</span><input id="academicYear" name="academicYear" type="text" maxlength="20" placeholder="Contoh: 2026/2027" ${isAdmin ? "" : "readonly"}></label>
               <label class="master-field"><span>Semester</span><select id="academicSemester" name="academicSemester" ${isAdmin ? "" : "disabled"}><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></label>
               <fieldset class="settings-holiday-fieldset"><legend>Hari Libur Mingguan</legend><div id="academicHolidays">${["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"].map((day) => `<label><input type="checkbox" name="academicHolidays" value="${day}" ${isAdmin ? "" : "disabled"}> ${day}</label>`).join("")}</div></fieldset>
               ${isAdmin ? '<p id="academicFormStatus" class="settings-form-status" role="status" aria-live="polite"></p><button id="academicSaveButton" class="master-primary-button" type="submit">Simpan Akademik</button>' : ""}
             </form>
-          </article>
+          </details>
           ${renderCalendar(profile)}
         </section>
 
@@ -364,6 +365,7 @@ export function initPengaturan(profile) {
   function updateMenuSummaries(academic = {}, school = {}, system = {}) {
     const holidays = Array.isArray(academic.holidays) ? academic.holidays : String(academic.holidays || "").split(",").filter(Boolean);
     document.querySelector("#settingsAcademicSummary").textContent = `${academic.academicYear || "Tahun ajaran belum diatur"} · Semester ${academic.semester || "Ganjil"} · ${holidays.length} hari libur`;
+    document.querySelector("#academicSettingsSummary").textContent = `${academic.academicYear || "Tahun ajaran belum diatur"} · Semester ${academic.semester || "Ganjil"} · Libur mingguan ${holidays.join(", ") || "belum diatur"}`;
     document.querySelector("#settingsSchoolSummary").textContent = `${school.name || "Nama madrasah belum diatur"} · ${school.headmasterName || school.principalName || "Kepala madrasah belum diatur"}`;
     document.querySelector("#settingsSystemSummary").textContent = `${system.appName || "WONG MIT"} · ${system.tagline || "Sistem Informasi Madrasah"} · v${system.version || "2.0"} · Maintenance ${system.maintenanceMode ? "Aktif" : "Nonaktif"}`;
   }
